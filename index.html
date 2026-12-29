@@ -333,7 +333,7 @@
       <!-- Archives (Always visible under both System & Maraki modes) -->
       <div class="cafe-card rounded-2xl p-4 space-y-3">
         <div class="flex items-center justify-between gap-2">
-          <h3 class="text-sm sm:text-base font-extrabold text-white">الأيام المتأرشفة (الأرشيف اليومي)</h3>
+          <h3 class="text-sm sm:text-base font-extrabold text-white">الأيام المتأرشفة (آخر 32 يوم تلقائياً)</h3>
           <span id="archives-count" class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 text-xs font-bold num">0</span>
         </div>
         <div id="archives-list" class="space-y-2.5"></div>
@@ -2005,11 +2005,19 @@
           itemsSummary: parts.join(' • '),
           closedBy: actorName()
         });
+        const MAX_ARCHIVE_DAYS = 32;
+        let prunedMk = 0;
+        if (state.archives.length > MAX_ARCHIVE_DAYS) {
+          prunedMk = state.archives.length - MAX_ARCHIVE_DAYS;
+          state.archives = state.archives.slice(0, MAX_ARCHIVE_DAYS);
+        }
         state.marakiColors.forEach((k) => { k.count = 0; });
         (state.manualExtras || []).forEach((x) => { x.count = 0; });
         saveState();
         renderSettlement();
-        toast('تم حفظ تصفية المراكي والجرد في الأرشيف');
+        toast(prunedMk > 0
+          ? `تم حفظ تصفية المراكي والجرد وحذف ${prunedMk} يوم قديم تلقائياً`
+          : 'تم حفظ تصفية المراكي والجرد في الأرشيف');
       });
 
       document.getElementById('btn-archive-day').addEventListener('click', () => {
@@ -2027,11 +2035,19 @@
           itemsSummary: s.rows.map((r) => `${r.qty} ${r.name}`).join(' • '),
           closedBy: actorName()
         });
+        const MAX_ARCHIVE_DAYS = 32;
+        let prunedSys = 0;
+        if (state.archives.length > MAX_ARCHIVE_DAYS) {
+          prunedSys = state.archives.length - MAX_ARCHIVE_DAYS;
+          state.archives = state.archives.slice(0, MAX_ARCHIVE_DAYS);
+        }
         state.sales = [];
         state.expenses = [];
         saveState();
         renderAll();
-        toast('تم إغلاق وأرشفة اليوم بنجاح');
+        toast(prunedSys > 0
+          ? `تم إغلاق وأرشفة اليوم وحذف ${prunedSys} يوم قديم تلقائياً`
+          : 'تم إغلاق وأرشفة اليوم بنجاح');
       });
 
       // Expenses
