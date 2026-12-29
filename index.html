@@ -15,13 +15,21 @@
     :root {
       color-scheme: dark;
     }
+    :root {
+      --card-bg-alpha: 0.80;
+    }
     html, body {
       font-family: 'Cairo', system-ui, -apple-system, sans-serif;
-      background:
+      background-color: #090d16;
+      background-image:
+        linear-gradient(180deg, rgba(9, 13, 22, 0.48), rgba(9, 13, 22, 0.62)),
+        url('./bg.jpg'),
         radial-gradient(circle at 12% 8%, rgba(245, 158, 11, 0.14), transparent 36%),
         radial-gradient(circle at 88% 12%, rgba(234, 88, 12, 0.12), transparent 38%),
-        radial-gradient(circle at 50% 90%, rgba(16, 185, 129, 0.08), transparent 40%),
-        #090d16;
+        radial-gradient(circle at 50% 90%, rgba(16, 185, 129, 0.08), transparent 40%);
+      background-size: cover;
+      background-position: center;
+      background-attachment: fixed;
       color: #e2e8f0;
       min-height: 100vh;
     }
@@ -31,10 +39,10 @@
       display: inline-block;
     }
     .cafe-card {
-      background: rgba(15, 23, 42, 0.84);
+      background: rgba(15, 23, 42, var(--card-bg-alpha, 0.80));
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(148, 163, 184, 0.16);
+      border: 1px solid rgba(148, 163, 184, 0.18);
     }
     .cafe-btn-chip {
       transition: transform 0.08s ease, box-shadow 0.15s ease, border-color 0.15s ease;
@@ -259,14 +267,6 @@
           </div>
         </div>
 
-        <!-- Archives -->
-        <div class="cafe-card rounded-2xl p-4 space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <h3 class="text-sm sm:text-base font-extrabold text-white">الأرشيف اليومي</h3>
-            <span id="archives-count" class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 text-xs font-bold num">0</span>
-          </div>
-          <div id="archives-list" class="space-y-2.5"></div>
-        </div>
       </div>
 
       <!-- Manual Maraki Calculator -->
@@ -324,6 +324,15 @@
           </button>
         </div>
       </div>
+
+      <!-- Archives (Always visible under both System & Maraki modes) -->
+      <div class="cafe-card rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-sm sm:text-base font-extrabold text-white">الأيام المتأرشفة (الأرشيف اليومي)</h3>
+          <span id="archives-count" class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 text-xs font-bold num">0</span>
+        </div>
+        <div id="archives-list" class="space-y-2.5"></div>
+      </div>
     </section>
 
     <!-- Expenses View -->
@@ -375,28 +384,28 @@
       <div id="qr-grid" class="print-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
     </section>
 
-    <!-- Settings View -->
-    <section id="tab-settings" class="hidden space-y-5">
-      <!-- General & Loyalty -->
-      <div class="cafe-card rounded-2xl p-4 sm:p-5 space-y-4">
-        <h2 class="text-base font-extrabold text-white">إعدادات الكافيه والولاء</h2>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div class="space-y-1">
-            <label for="set-master-pin" class="block text-xs font-bold text-amber-300">باسوورد Master (PIN)</label>
-            <input id="set-master-pin" type="text" dir="ltr" maxlength="10" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white num focus:outline-none focus:border-amber-500" />
+    <!-- Inventory View -->
+    <section id="tab-inventory" class="hidden space-y-4">
+      <div class="cafe-card rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-extrabold text-white">المخزون والجرد</h2>
+            <p class="text-xs text-slate-400">سجل الكميات الموجودة (مثلاً: 50 بيبسي في التلاجة) وخصم/زود منها آخر اليوم بسهولة</p>
           </div>
-          <div class="space-y-1">
-            <label for="set-loyalty-target" class="block text-xs font-bold text-emerald-300">هدف الصرف الأسبوعي (ج)</label>
-            <input id="set-loyalty-target" type="number" min="1" dir="ltr" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white num focus:outline-none focus:border-amber-500" />
-          </div>
-          <div class="space-y-1">
-            <label for="set-loyalty-reward" class="block text-xs font-bold text-cyan-300">قيمة الهدية (ج)</label>
-            <input id="set-loyalty-reward" type="number" min="1" dir="ltr" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white num focus:outline-none focus:border-amber-500" />
-          </div>
+          <span id="inv-low-badge" class="hidden px-2.5 py-1 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[11px] font-bold">0 صنف قارب على النفاد</span>
         </div>
-        <button id="btn-save-general" type="button" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-extrabold transition">حفظ الإعدادات</button>
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+          <input id="inv-new-name" type="text" placeholder="اسم الصنف (مثلاً: بيبسي، مياه، معسل)" class="sm:col-span-5 rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:border-amber-500" />
+          <input id="inv-new-qty" type="number" min="0" step="1" dir="ltr" placeholder="الكمية الحالية" class="sm:col-span-2 rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs sm:text-sm text-white num focus:outline-none focus:border-amber-500" />
+          <input id="inv-new-min" type="number" min="0" step="1" dir="ltr" placeholder="حد التنبيه (5)" class="sm:col-span-2 rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs sm:text-sm text-white num focus:outline-none focus:border-amber-500" />
+          <button id="btn-inv-add" type="button" class="sm:col-span-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-extrabold transition">+ إضافة للمخزون</button>
+        </div>
       </div>
+      <div id="inv-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+    </section>
 
+    <!-- Manage View (Separated from Settings) -->
+    <section id="tab-manage" class="hidden space-y-5">
       <!-- Menu Editor -->
       <div class="cafe-card rounded-2xl p-4 sm:p-5 space-y-4">
         <div class="flex items-center justify-between gap-2">
@@ -436,6 +445,47 @@
         <div id="tables-editor-chips" class="flex flex-wrap gap-2"></div>
       </div>
 
+    </section>
+
+    <!-- Settings View -->
+    <section id="tab-settings" class="hidden space-y-5">
+      <!-- General & Loyalty -->
+      <div class="cafe-card rounded-2xl p-4 sm:p-5 space-y-4">
+        <h2 class="text-base font-extrabold text-white">إعدادات الكافيه والولاء</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="space-y-1">
+            <label for="set-master-pin" class="block text-xs font-bold text-amber-300">باسوورد Master (PIN)</label>
+            <input id="set-master-pin" type="text" dir="ltr" maxlength="10" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white num focus:outline-none focus:border-amber-500" />
+          </div>
+          <div class="space-y-1">
+            <label for="set-loyalty-target" class="block text-xs font-bold text-emerald-300">هدف الصرف الأسبوعي (ج)</label>
+            <input id="set-loyalty-target" type="number" min="1" dir="ltr" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white num focus:outline-none focus:border-amber-500" />
+          </div>
+          <div class="space-y-1">
+            <label for="set-loyalty-reward" class="block text-xs font-bold text-cyan-300">قيمة الهدية (ج)</label>
+            <input id="set-loyalty-reward" type="number" min="1" dir="ltr" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white num focus:outline-none focus:border-amber-500" />
+          </div>
+        </div>
+        <div class="rounded-xl bg-slate-950/65 border border-slate-800 p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <p class="text-xs font-extrabold text-amber-300">شفافية المربعات فوق الخلفية (`bg.jpg`)</p>
+              <p class="text-[11px] text-slate-400">كل ما تقلل الرقم الصورة اللي في الخلفية هتبان أوضح</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs font-black text-white num"><span id="opacity-val-label">80</span>%</span>
+          </div>
+          <input id="set-card-opacity" type="range" min="0" max="100" step="5" value="80" class="w-full accent-amber-500 cursor-pointer" />
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" data-opacity-preset="0" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-bold text-slate-200 num">0%</button>
+            <button type="button" data-opacity-preset="25" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-bold text-slate-200 num">25%</button>
+            <button type="button" data-opacity-preset="50" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-bold text-slate-200 num">50%</button>
+            <button type="button" data-opacity-preset="75" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-bold text-slate-200 num">75%</button>
+            <button type="button" data-opacity-preset="100" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-bold text-slate-200 num">100%</button>
+          </div>
+        </div>
+        <button id="btn-save-general" type="button" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-extrabold transition">حفظ الإعدادات</button>
+      </div>
+
       <!-- Users & Permissions -->
       <div class="cafe-card rounded-2xl p-4 sm:p-5 space-y-4">
         <h3 class="text-base font-extrabold text-white">المستخدمين والصلاحيات</h3>
@@ -464,6 +514,7 @@
       </div>
       <div id="ct-menu-list" class="space-y-2.5"></div>
       <div class="cafe-card rounded-2xl p-4 space-y-3 sticky bottom-3 shadow-2xl border-amber-500/40">
+        <textarea id="ct-note" rows="2" placeholder="ملاحظات أو طلب إضافي (مثلاً: شاي من غير سكر، قهوة زيادة، أو صنف مش في المنيو)..." class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500 resize-none"></textarea>
         <input id="ct-phone" type="tel" dir="ltr" placeholder="رقم موبايلك (اختياري لحساب مكافآتك)" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white num focus:outline-none focus:border-amber-500" />
         <div class="flex items-center justify-between">
           <span class="text-xs font-bold text-slate-300">الإجمالي (<span id="ct-cart-count" class="num">0</span> صنف)</span>
@@ -564,8 +615,10 @@
         deleteExpense: 'حذف مصاريف',
         settlement: 'تصفية الحساب والمراكي',
         archives: 'الأرشيف اليومي',
+        inventory: 'المخزون والجرد',
+        manage: 'الإدارة (المنيو والمراكي والترابيزات)',
         qr: 'QR الترابيزات',
-        settings: 'الإعدادات والمنيو والمستخدمين'
+        settings: 'الإعدادات (Master والمستخدمين)'
       };
 
       const COLOR_MAP = {
@@ -583,7 +636,8 @@
             cafeName: 'Princess Cafe',
             masterPin: '1234',
             loyaltyTarget: 100,
-            loyaltyReward: 15
+            loyaltyReward: 15,
+            cardOpacity: 80
           },
           menu: [
             { id: 'm1', name: 'شاي', category: 'ساخن', color: 'green', price: 10, ownerPrice: 9 },
@@ -606,6 +660,12 @@
             { id: 'x2', name: 'شيشة فواكه', price: 40, ownerPrice: 32, count: 0 },
             { id: 'x3', name: 'بيبسي / كانز', price: 20, ownerPrice: 17, count: 0 },
             { id: 'x4', name: 'مياه معدنية', price: 10, ownerPrice: 8, count: 0 }
+          ],
+          inventory: [
+            { id: 'inv1', name: 'بيبسي / كانز', qty: 50, minQty: 10 },
+            { id: 'inv2', name: 'مياه معدنية', qty: 40, minQty: 10 },
+            { id: 'inv3', name: 'علب شاي / باكت', qty: 20, minQty: 5 },
+            { id: 'inv4', name: 'معسل شيشة', qty: 15, minQty: 5 }
           ],
           tables: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ id: n, name: `ترابيزة ${n}` })),
           openBills: {}, // tableId -> [{itemId, name, price, ownerPrice, qty}]
@@ -851,6 +911,8 @@
           ['settlement', can('settlement') || can('archives')],
           ['expenses', can('addExpense') || can('deleteExpense')],
           ['loyalty', can('viewCustomers') || can('loyaltyApprove')],
+          ['inventory', can('inventory')],
+          ['manage', can('manage')],
           ['qr', can('qr')],
           ['settings', can('settings')]
         ];
@@ -878,6 +940,8 @@
           ['settlement', 'تصفية الحساب', can('settlement') || can('archives')],
           ['expenses', 'المصاريف', can('addExpense') || can('deleteExpense')],
           ['loyalty', `الزباين والولاء${state.loyaltyClaims.length ? ` (${state.loyaltyClaims.length})` : ''}`, can('viewCustomers') || can('loyaltyApprove')],
+          ['inventory', 'المخزون', can('inventory')],
+          ['manage', 'الإدارة', can('manage')],
           ['qr', 'QR الترابيزات', can('qr')],
           ['settings', 'الإعدادات', can('settings')]
         ].filter(([, , ok]) => ok);
@@ -906,7 +970,8 @@
                   <span class="font-extrabold text-amber-300 text-sm">${esc(o.tableName)}</span>
                   <span class="text-[11px] text-slate-400">${formatTime(o.createdAt)}</span>
                 </div>
-                <p class="text-xs text-slate-200">${txt}</p>
+                ${txt ? `<p class="text-xs text-slate-200">${txt}</p>` : ''}
+                ${o.note ? `<div class="rounded-lg bg-amber-500/15 border border-amber-500/40 px-2.5 py-1.5 text-xs text-amber-200"><strong>ملاحظة:</strong> ${esc(o.note)}</div>` : ''}
                 <p class="text-xs font-extrabold text-emerald-400">الإجمالي: <span class="num">${sum.toFixed(2)}</span> ج</p>
                 <div class="flex items-center gap-2">
                   <button type="button" data-confirm-qr="${o.id}" class="flex-1 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold">تأكيد وتحويل للبوفيه</button>
@@ -1020,8 +1085,9 @@
                 <span class="text-[11px] text-slate-400">${formatTime(ord.createdAt)}</span>
               </div>
               <ul class="space-y-1.5 pt-1">
-                ${ord.items.map((it) => `<li class="flex items-center justify-between text-sm font-bold text-white bg-slate-950/60 rounded-lg px-3 py-1.5"><span>${esc(it.name)}</span><span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-xs num">×${it.qty}</span></li>`).join('')}
+                ${(ord.items || []).map((it) => `<li class="flex items-center justify-between text-sm font-bold text-white bg-slate-950/60 rounded-lg px-3 py-1.5"><span>${esc(it.name)}</span><span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-xs num">×${it.qty}</span></li>`).join('')}
               </ul>
+              ${ord.note ? `<div class="rounded-lg bg-amber-500/15 border border-amber-500/40 px-3 py-2 text-xs text-amber-200"><strong>ملاحظة:</strong> ${esc(ord.note)}</div>` : ''}
             </div>
             <button type="button" data-kitchen-done="${ord.id}" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-extrabold transition">تم التجهيز ✓</button>
           </div>
@@ -1090,7 +1156,10 @@
             <div class="rounded-xl bg-slate-950/75 border border-slate-800 p-3 space-y-1.5">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <span class="text-xs font-extrabold text-amber-300">${esc(a.type)} • ${esc(a.dateLabel)}</span>
-                <span class="text-[11px] text-slate-400">بواسطة: ${esc(a.closedBy || '—')}</span>
+                <div class="flex items-center gap-2">
+                  <span class="text-[11px] text-slate-400">بواسطة: ${esc(a.closedBy || '—')}</span>
+                  ${ui.role === 'master' ? `<button type="button" data-del-archive="${a.id}" class="px-2 py-0.5 rounded-lg bg-rose-950/70 hover:bg-rose-900/70 border border-rose-500/40 text-rose-200 text-[10px] font-bold">حذف</button>` : ''}
+                </div>
               </div>
               <div class="flex flex-wrap gap-3 text-xs">
                 <span class="text-slate-300">البيع: <strong class="text-white num">${Number(a.total).toFixed(2)} ج</strong></span>
@@ -1265,11 +1334,47 @@
         }
       }
 
-      function renderSettings() {
-        document.getElementById('set-master-pin').value = state.settings.masterPin;
-        document.getElementById('set-loyalty-target').value = state.settings.loyaltyTarget;
-        document.getElementById('set-loyalty-reward').value = state.settings.loyaltyReward;
+      function renderInventory() {
+        const list = Array.isArray(state.inventory) ? state.inventory : (state.inventory = []);
+        const lowCount = list.filter((it) => Number(it.qty || 0) <= Number(it.minQty || 5)).length;
+        const badge = document.getElementById('inv-low-badge');
+        badge.classList.toggle('hidden', lowCount === 0);
+        badge.textContent = `${lowCount} صنف قارب على النفاد`;
 
+        const host = document.getElementById('inv-list');
+        if (list.length === 0) {
+          host.innerHTML = `<div class="col-span-full cafe-card rounded-2xl p-6 text-center text-xs text-slate-500">مفيش أصناف في المخزون لسه</div>`;
+          return;
+        }
+        host.innerHTML = list.map((it) => {
+          const qty = Math.max(0, Number(it.qty || 0));
+          const minQ = Math.max(0, Number(it.minQty || 5));
+          const isLow = qty <= minQ;
+          return `
+            <div class="cafe-card rounded-2xl p-4 space-y-3 ${isLow ? 'border-rose-500/50' : ''}">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <h3 class="font-extrabold text-white text-sm truncate">${esc(it.name)}</h3>
+                  <p class="text-[11px] ${isLow ? 'text-rose-300 font-bold' : 'text-slate-400'}">${isLow ? '⚠ كمية قليلة — محتاج تزوّد' : `حد التنبيه: ${minQ}`}</p>
+                </div>
+                <button type="button" data-inv-del="${it.id}" class="text-[11px] font-bold text-slate-400 hover:text-rose-400 px-2 py-0.5 rounded-lg bg-slate-900/80 shrink-0">حذف</button>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <button type="button" data-inv-step="-1" data-inv-id="${it.id}" class="w-10 h-10 rounded-xl bg-rose-950/70 hover:bg-rose-900/70 border border-rose-500/40 text-rose-200 font-black text-lg">-1</button>
+                <input type="number" min="0" step="1" dir="ltr" data-inv-set="${it.id}" value="${qty}" class="w-24 rounded-xl bg-slate-950 border ${isLow ? 'border-rose-500/60 text-rose-300' : 'border-slate-700 text-white'} px-2 py-2 text-center text-xl font-black num focus:outline-none focus:border-amber-500" />
+                <button type="button" data-inv-step="1" data-inv-id="${it.id}" class="w-10 h-10 rounded-xl bg-emerald-950/70 hover:bg-emerald-900/70 border border-emerald-500/40 text-emerald-200 font-black text-lg">+1</button>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <input type="number" min="1" step="1" dir="ltr" data-inv-deduct-val="${it.id}" placeholder="خصم كمية..." class="flex-1 rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-white num focus:outline-none focus:border-rose-400" />
+                <button type="button" data-inv-deduct-btn="${it.id}" class="px-3 py-1.5 rounded-lg bg-rose-600/85 hover:bg-rose-500 text-white text-xs font-bold">خصم</button>
+                <button type="button" data-inv-step="10" data-inv-id="${it.id}" class="px-2.5 py-1.5 rounded-lg bg-emerald-600/30 hover:bg-emerald-600/50 border border-emerald-500/40 text-emerald-200 text-xs font-bold num">+10</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderManage() {
         // Menu editor
         document.getElementById('menu-editor-list').innerHTML = state.menu.map((m) => `
           <div class="rounded-xl bg-slate-950/75 border border-slate-800 p-3 grid grid-cols-2 sm:grid-cols-12 gap-2 items-center">
@@ -1312,6 +1417,13 @@
         document.getElementById('tables-editor-chips').innerHTML = state.tables.map((t) =>
           `<span class="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs font-bold text-slate-200">${esc(t.name)}</span>`
         ).join('');
+      }
+
+      function renderSettings() {
+        document.getElementById('set-master-pin').value = state.settings.masterPin;
+        document.getElementById('set-loyalty-target').value = state.settings.loyaltyTarget;
+        document.getElementById('set-loyalty-reward').value = state.settings.loyaltyReward;
+        applyCardOpacity(state.settings.cardOpacity !== undefined ? state.settings.cardOpacity : 80);
 
         // New user perms checkboxes
         document.getElementById('new-user-perms').innerHTML = Object.entries(PERM_LABELS).map(([k, lbl]) => `
@@ -1421,7 +1533,17 @@
         }
       }
 
+      function applyCardOpacity(pct) {
+        const val = Math.min(100, Math.max(0, Number(pct === undefined ? 80 : pct)));
+        document.documentElement.style.setProperty('--card-bg-alpha', (val / 100).toFixed(2));
+        const slider = document.getElementById('set-card-opacity');
+        const label = document.getElementById('opacity-val-label');
+        if (slider && document.activeElement !== slider) slider.value = String(val);
+        if (label) label.textContent = String(val);
+      }
+
       function renderAll() {
+        applyCardOpacity(state.settings && state.settings.cardOpacity !== undefined ? state.settings.cardOpacity : 80);
         checkHashRoute();
         renderWatermark();
 
@@ -1437,7 +1559,7 @@
         if (isStaff) ensureValidTab();
         renderHeader();
 
-        ['pos', 'kitchen', 'settlement', 'expenses', 'loyalty', 'qr', 'settings'].forEach((t) => {
+        ['pos', 'kitchen', 'settlement', 'expenses', 'loyalty', 'inventory', 'manage', 'qr', 'settings'].forEach((t) => {
           document.getElementById(`tab-${t}`).classList.toggle('hidden', !isStaff || ui.activeTab !== t);
         });
 
@@ -1449,6 +1571,8 @@
           else if (ui.activeTab === 'settlement') renderSettlement();
           else if (ui.activeTab === 'expenses') renderExpenses();
           else if (ui.activeTab === 'loyalty') renderLoyaltyTab();
+          else if (ui.activeTab === 'inventory') renderInventory();
+          else if (ui.activeTab === 'manage') renderManage();
           else if (ui.activeTab === 'qr') renderQrTab();
           else if (ui.activeTab === 'settings') renderSettings();
         }
@@ -1571,7 +1695,7 @@
           if (!ord) return;
           state.pendingQrOrders = state.pendingQrOrders.filter((o) => o.id !== ord.id);
           mergeItemsIntoBill(ord.tableId, ord.items);
-          state.kitchenQueue.unshift({ id: `k-${Date.now()}`, source: 'qr', tableName: ord.tableName, items: ord.items, createdAt: Date.now(), by: actorName() });
+          state.kitchenQueue.unshift({ id: `k-${Date.now()}`, source: 'qr', tableName: ord.tableName, items: ord.items, note: ord.note || '', createdAt: Date.now(), by: actorName() });
           if (ord.customerPhone) {
             const sum = ord.items.reduce((s, it) => s + it.price * it.qty, 0);
             addCustomerSpend(ord.customerPhone, '', sum);
@@ -1669,7 +1793,16 @@
       // Settlement mode & Maraki
       document.getElementById('tab-settlement').addEventListener('click', (e) => {
         const mb = e.target.closest('button[data-settle-mode]');
-        if (mb) { ui.settleMode = mb.dataset.settleMode; renderSettlement(); }
+        if (mb) { ui.settleMode = mb.dataset.settleMode; renderSettlement(); return; }
+        const da = e.target.closest('button[data-del-archive]');
+        if (da && ui.role === 'master') {
+          if (confirm('متأكد إنك عايز تحذف اليوم ده من الأرشيف؟')) {
+            state.archives = state.archives.filter((a) => a.id !== da.dataset.delArchive);
+            saveState();
+            renderSettlement();
+            toast('تم حذف اليوم من الأرشيف');
+          }
+        }
       });
 
       document.getElementById('maraki-inputs-grid').addEventListener('input', (e) => {
@@ -1912,7 +2045,7 @@
       document.getElementById('btn-add-menu-item').addEventListener('click', () => {
         state.menu.push({ id: `m-${Date.now()}`, name: 'صنف جديد', category: 'ساخن', color: 'amber', price: 15, ownerPrice: 12 });
         saveState();
-        renderSettings();
+        renderManage();
       });
 
       document.getElementById('menu-editor-list').addEventListener('change', (e) => {
@@ -1930,13 +2063,13 @@
         if (!btn) return;
         state.menu = state.menu.filter((x) => x.id !== btn.dataset.delMenu);
         saveState();
-        renderSettings();
+        renderManage();
       });
 
       document.getElementById('btn-add-maraki-color').addEventListener('click', () => {
         state.marakiColors.push({ id: `k-${Date.now()}`, name: 'لون جديد', color: 'violet', price: 20, ownerPrice: 16, count: 0 });
         saveState();
-        renderSettings();
+        renderManage();
       });
 
       document.getElementById('maraki-editor-list').addEventListener('change', (e) => {
@@ -1954,14 +2087,14 @@
         if (!btn) return;
         state.marakiColors = state.marakiColors.filter((x) => x.id !== btn.dataset.delMk);
         saveState();
-        renderSettings();
+        renderManage();
       });
 
       document.getElementById('btn-add-extra-item').addEventListener('click', () => {
         if (!Array.isArray(state.manualExtras)) state.manualExtras = [];
         state.manualExtras.push({ id: `x-${Date.now()}`, name: 'صنف جديد', price: 20, ownerPrice: 16, count: 0 });
         saveState();
-        renderSettings();
+        renderManage();
       });
 
       document.getElementById('extras-editor-list').addEventListener('change', (e) => {
@@ -1979,14 +2112,14 @@
         if (!btn) return;
         state.manualExtras = (state.manualExtras || []).filter((item) => item.id !== btn.dataset.delExtra);
         saveState();
-        renderSettings();
+        renderManage();
       });
 
       document.getElementById('btn-add-table').addEventListener('click', () => {
         const next = state.tables.length ? Math.max(...state.tables.map((t) => t.id)) + 1 : 1;
         state.tables.push({ id: next, name: `ترابيزة ${next}` });
         saveState();
-        renderSettings();
+        renderManage();
         toast(`تم إضافة ترابيزة ${next}`);
       });
 
@@ -1994,7 +2127,7 @@
         if (state.tables.length <= 1) { toast('لازم تفضل ترابيزة واحدة على الأقل'); return; }
         state.tables.pop();
         saveState();
-        renderSettings();
+        renderManage();
       });
 
       document.getElementById('btn-add-user').addEventListener('click', () => {
@@ -2050,17 +2183,21 @@
 
       document.getElementById('btn-ct-submit').addEventListener('click', () => {
         const items = expandCart(ui.ctCart);
-        if (!items.length) { toast('اختار طلبات الأول'); return; }
+        const noteEl = document.getElementById('ct-note');
+        const note = (noteEl.value || '').trim();
+        if (!items.length && !note) { toast('اختار طلبات أو اكتب ملاحظة الأول'); return; }
         const tbl = state.tables.find((t) => t.id === ui.ctTableId);
         state.pendingQrOrders.unshift({
           id: `qr-${Date.now()}`,
           tableId: ui.ctTableId,
           tableName: tbl ? tbl.name : `ترابيزة ${ui.ctTableId}`,
           items,
+          note,
           customerPhone: document.getElementById('ct-phone').value.trim(),
           createdAt: Date.now()
         });
         ui.ctCart = [];
+        noteEl.value = '';
         saveState();
         renderCustomerTable();
         toast('تم إرسال طلبك للكاشير لتأكيده ☕');
@@ -2089,6 +2226,84 @@
         document.getElementById('cl-claim-amount').value = '';
         saveState();
         toast('تم إرسال الطلب للكاشير للموافقة');
+      });
+
+      // Opacity slider & presets
+      document.getElementById('set-card-opacity').addEventListener('input', (e) => {
+        const val = Number(e.target.value);
+        state.settings.cardOpacity = val;
+        applyCardOpacity(val);
+        saveState();
+      });
+      document.getElementById('tab-settings').addEventListener('click', (e) => {
+        const preset = e.target.closest('button[data-opacity-preset]');
+        if (!preset) return;
+        const val = Number(preset.dataset.opacityPreset);
+        state.settings.cardOpacity = val;
+        document.getElementById('set-card-opacity').value = String(val);
+        applyCardOpacity(val);
+        saveState();
+      });
+
+      // Inventory listeners
+      document.getElementById('btn-inv-add').addEventListener('click', () => {
+        const nameEl = document.getElementById('inv-new-name');
+        const qtyEl = document.getElementById('inv-new-qty');
+        const minEl = document.getElementById('inv-new-min');
+        const name = nameEl.value.trim();
+        const qty = Math.max(0, Number(qtyEl.value || 0));
+        const minQty = Math.max(0, Number(minEl.value === '' ? 5 : minEl.value));
+        if (!name) { toast('اكتب اسم الصنف الأول'); return; }
+        if (!Array.isArray(state.inventory)) state.inventory = [];
+        state.inventory.unshift({ id: `inv-${Date.now()}`, name, qty, minQty });
+        nameEl.value = '';
+        qtyEl.value = '';
+        minEl.value = '';
+        saveState();
+        renderInventory();
+        toast(`تمت إضافة "${name}" للمخزون`);
+      });
+
+      document.getElementById('inv-list').addEventListener('click', (e) => {
+        const del = e.target.closest('button[data-inv-del]');
+        if (del) {
+          state.inventory = (state.inventory || []).filter((x) => x.id !== del.dataset.invDel);
+          saveState();
+          renderInventory();
+          return;
+        }
+        const step = e.target.closest('button[data-inv-step]');
+        if (step) {
+          const it = (state.inventory || []).find((x) => x.id === step.dataset.invId);
+          if (!it) return;
+          it.qty = Math.max(0, Number(it.qty || 0) + Number(step.dataset.invStep));
+          saveState();
+          renderInventory();
+          return;
+        }
+        const dedBtn = e.target.closest('button[data-inv-deduct-btn]');
+        if (dedBtn) {
+          const id = dedBtn.dataset.invDeductBtn;
+          const it = (state.inventory || []).find((x) => x.id === id);
+          const inp = document.querySelector(`input[data-inv-deduct-val="${id}"]`);
+          const amount = Number(inp ? inp.value : 0);
+          if (!it || isNaN(amount) || amount <= 0) { toast('اكتب كمية صحيحة للخصم'); return; }
+          it.qty = Math.max(0, Number(it.qty || 0) - amount);
+          inp.value = '';
+          saveState();
+          renderInventory();
+          toast(`تم خصم ${amount} من ${it.name}`);
+        }
+      });
+
+      document.getElementById('inv-list').addEventListener('change', (e) => {
+        const inp = e.target.closest('input[data-inv-set]');
+        if (!inp) return;
+        const it = (state.inventory || []).find((x) => x.id === inp.dataset.invSet);
+        if (!it) return;
+        it.qty = Math.max(0, Number(inp.value || 0));
+        saveState();
+        renderInventory();
       });
 
       document.getElementById('btn-rc-close').addEventListener('click', () => {
