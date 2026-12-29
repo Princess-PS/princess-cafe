@@ -2029,17 +2029,27 @@
 
       function deductInventoryByName(name, qty) {
         const q = Number(qty || 0);
-        if (!name || q <= 0 || !Array.isArray(state.inventory)) return false;
-        const norm = String(name).trim().toLowerCase();
-        const inv = state.inventory.find((it) => String(it.name || '').trim().toLowerCase() === norm);
-        if (!inv) return false;
+        if (!name || q <= 0 || !Array.isArray(state.inventory)) return null;
+        const clean = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        const norm = clean(name);
+        if (!norm) return null;
+        const manualItems = state.inventory.filter((it) => !it.menuItemId);
+        let inv = manualItems.find((it) => clean(it.name) === norm);
+        if (!inv) {
+          inv = manualItems.find((it) => {
+            const iv = clean(it.name);
+            return iv && (iv.includes(norm) || norm.includes(iv));
+          });
+        }
+        if (!inv) return null;
         inv.qty = Math.max(0, Number(inv.qty || 0) - q);
-        return true;
+        return inv.name;
       }
 
       document.getElementById('btn-maraki-archive').addEventListener('click', () => {
         if (marakiSaveTimer) { clearTimeout(marakiSaveTimer); marakiSaveTimer = null; }
-        let mkGross = 0, mkOwner = 0, deductedCount = 0;
+        let mkGross = 0, mkOwner = 0;
+        const deductedNames = [];
         const parts = [];
         state.marakiColors.forEach((k) => {
           const c = Number(k.count || 0);
@@ -2047,7 +2057,8 @@
             parts.push(`${c} ${k.name}`);
             mkGross += c * Number(k.price || 0);
             mkOwner += c * Number(k.ownerPrice || 0);
-            if (deductInventoryByName(k.name, c)) deductedCount++;
+            const hit = deductInventoryByName(k.name, c);
+            if (hit) deductedNames.push(hit);
           }
         });
         (state.manualExtras || []).forEach((x) => {
@@ -2056,7 +2067,8 @@
             parts.push(`${c} ${x.name}`);
             mkGross += c * Number(x.price || 0);
             mkOwner += c * Number(x.ownerPrice || 0);
-            if (deductInventoryByName(x.name, c)) deductedCount++;
+            const hit = deductInventoryByName(x.name, c);
+            if (hit) deductedNames.push(hit);
           }
         });
         if (parts.length === 0) { toast('اكتب عدد المراكي أو الأصناف الأول'); return; }
@@ -2087,7 +2099,7 @@
         saveState();
         renderSettlement();
         if (typeof renderInventory === 'function') renderInventory();
-        const invNote = deductedCount > 0 ? ` وتم الخصم من المخزون (${deductedCount} صنف)` : '';
+        const invNote = deductedNames.length > 0 ? ` • اتخصم من المخزون اليدوي: ${deductedNames.join('، ')}` : '';
         toast(prunedMk > 0
           ? `تم حفظ تصفية المراكي${invNote} وحذف ${prunedMk} يوم قديم تلقائياً`
           : `تم حفظ تصفية المراكي والجرد في الأرشيف${invNote}`);
