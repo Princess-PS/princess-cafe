@@ -357,7 +357,7 @@
       <!-- Archives (Always visible under both System & Maraki modes) -->
       <div class="cafe-card rounded-2xl p-4 space-y-3">
         <div class="flex items-center justify-between gap-2">
-          <h3 class="text-sm sm:text-base font-extrabold text-white">الأيام المتأرشفة (آخر 32 يوم تلقائياً)</h3>
+          <h3 class="text-sm sm:text-base font-extrabold text-white">الأيام المتأرشفة (آخر 100 يوم تلقائياً)</h3>
           <span id="archives-count" class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 text-xs font-bold num">0</span>
         </div>
         <div id="archives-list" class="space-y-2.5"></div>
@@ -2027,8 +2027,19 @@
         renderSettlement();
       });
 
+      function deductInventoryByName(name, qty) {
+        const q = Number(qty || 0);
+        if (!name || q <= 0 || !Array.isArray(state.inventory)) return false;
+        const norm = String(name).trim().toLowerCase();
+        const inv = state.inventory.find((it) => String(it.name || '').trim().toLowerCase() === norm);
+        if (!inv) return false;
+        inv.qty = Math.max(0, Number(inv.qty || 0) - q);
+        return true;
+      }
+
       document.getElementById('btn-maraki-archive').addEventListener('click', () => {
-        let mkGross = 0, mkOwner = 0;
+        if (marakiSaveTimer) { clearTimeout(marakiSaveTimer); marakiSaveTimer = null; }
+        let mkGross = 0, mkOwner = 0, deductedCount = 0;
         const parts = [];
         state.marakiColors.forEach((k) => {
           const c = Number(k.count || 0);
@@ -2036,6 +2047,7 @@
             parts.push(`${c} ${k.name}`);
             mkGross += c * Number(k.price || 0);
             mkOwner += c * Number(k.ownerPrice || 0);
+            if (deductInventoryByName(k.name, c)) deductedCount++;
           }
         });
         (state.manualExtras || []).forEach((x) => {
@@ -2044,14 +2056,18 @@
             parts.push(`${c} ${x.name}`);
             mkGross += c * Number(x.price || 0);
             mkOwner += c * Number(x.ownerPrice || 0);
+            if (deductInventoryByName(x.name, c)) deductedCount++;
           }
         });
         if (parts.length === 0) { toast('اكتب عدد المراكي أو الأصناف الأول'); return; }
+        const now = new Date();
+        const dateTimeLabel = `${now.toLocaleDateString('ar-EG')} • ${now.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}`;
         const totalExp = computeSalesSummary().expTotal;
         state.archives.unshift({
           id: `ar-${Date.now()}`,
           type: 'تصفية مراكي',
-          dateLabel: new Date().toLocaleDateString('ar-EG'),
+          dateLabel: dateTimeLabel,
+          closedAt: now.getTime(),
           total: mkGross,
           ownerTotal: mkOwner,
           tip: mkGross - mkOwner,
@@ -2060,7 +2076,7 @@
           itemsSummary: parts.join(' • '),
           closedBy: actorName()
         });
-        const MAX_ARCHIVE_DAYS = 32;
+        const MAX_ARCHIVE_DAYS = 100;
         let prunedMk = 0;
         if (state.archives.length > MAX_ARCHIVE_DAYS) {
           prunedMk = state.archives.length - MAX_ARCHIVE_DAYS;
@@ -2070,18 +2086,23 @@
         (state.manualExtras || []).forEach((x) => { x.count = 0; });
         saveState();
         renderSettlement();
+        if (typeof renderInventory === 'function') renderInventory();
+        const invNote = deductedCount > 0 ? ` وتم الخصم من المخزون (${deductedCount} صنف)` : '';
         toast(prunedMk > 0
-          ? `تم حفظ تصفية المراكي والجرد وحذف ${prunedMk} يوم قديم تلقائياً`
-          : 'تم حفظ تصفية المراكي والجرد في الأرشيف');
+          ? `تم حفظ تصفية المراكي${invNote} وحذف ${prunedMk} يوم قديم تلقائياً`
+          : `تم حفظ تصفية المراكي والجرد في الأرشيف${invNote}`);
       });
 
       document.getElementById('btn-archive-day').addEventListener('click', () => {
         const s = computeSalesSummary();
         if (s.rows.length === 0 && s.expTotal === 0) { toast('مفيش بيانات لأرشفتها اليوم'); return; }
+        const nowSys = new Date();
+        const dateTimeLabelSys = `${nowSys.toLocaleDateString('ar-EG')} • ${nowSys.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}`;
         state.archives.unshift({
           id: `ar-${Date.now()}`,
           type: 'جرد اليوم',
-          dateLabel: new Date().toLocaleDateString('ar-EG'),
+          dateLabel: dateTimeLabelSys,
+          closedAt: nowSys.getTime(),
           total: s.gross,
           ownerTotal: s.ownerTotal,
           tip: s.tip,
@@ -2090,7 +2111,7 @@
           itemsSummary: s.rows.map((r) => `${r.qty} ${r.name}`).join(' • '),
           closedBy: actorName()
         });
-        const MAX_ARCHIVE_DAYS = 32;
+        const MAX_ARCHIVE_DAYS = 100;
         let prunedSys = 0;
         if (state.archives.length > MAX_ARCHIVE_DAYS) {
           prunedSys = state.archives.length - MAX_ARCHIVE_DAYS;
