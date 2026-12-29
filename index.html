@@ -1220,13 +1220,21 @@
           `).join('');
         }
 
-        // Manual Maraki panel
+        // Manual Maraki panel (preserve focus while typing)
+        const marakiGrid = document.getElementById('maraki-inputs-grid');
+        const extrasGrid = document.getElementById('manual-extras-grid');
+        const activeEl = document.activeElement;
+        const editingMaraki = !!(activeEl && marakiGrid.contains(activeEl) && activeEl.matches('input[data-maraki-count]'));
+        const editingExtras = !!(activeEl && extrasGrid.contains(activeEl) && activeEl.matches('input[data-extra-count]'));
         let mkGross = 0, mkOwner = 0;
-        document.getElementById('maraki-inputs-grid').innerHTML = state.marakiColors.map((k) => {
-          const cm = COLOR_MAP[k.color] || COLOR_MAP.green;
+        state.marakiColors.forEach((k) => {
           const cnt = Math.max(0, Number(k.count || 0));
           mkGross += cnt * k.price;
           mkOwner += cnt * k.ownerPrice;
+        });
+        if (!editingMaraki) marakiGrid.innerHTML = state.marakiColors.map((k) => {
+          const cm = COLOR_MAP[k.color] || COLOR_MAP.green;
+          const cnt = Math.max(0, Number(k.count || 0));
           return `
             <div class="rounded-2xl ${cm.bg} border ${cm.border} p-3.5 space-y-2">
               <div class="flex items-center justify-between">
@@ -1245,10 +1253,13 @@
           `;
         }).join('');
         const extras = Array.isArray(state.manualExtras) ? state.manualExtras : (state.manualExtras = []);
-        document.getElementById('manual-extras-grid').innerHTML = extras.map((x) => {
+        extras.forEach((x) => {
           const cnt = Math.max(0, Number(x.count || 0));
           mkGross += cnt * Number(x.price || 0);
           mkOwner += cnt * Number(x.ownerPrice || 0);
+        });
+        if (!editingExtras) extrasGrid.innerHTML = extras.map((x) => {
+          const cnt = Math.max(0, Number(x.count || 0));
           return `
             <div class="rounded-2xl bg-cyan-950/30 border border-cyan-500/35 p-3.5 space-y-2">
               <div class="flex items-center justify-between gap-1">
@@ -1904,13 +1915,26 @@
         }
       });
 
+      let marakiSaveTimer = null;
+      function scheduleMarakiSave() {
+        if (marakiSaveTimer) clearTimeout(marakiSaveTimer);
+        marakiSaveTimer = setTimeout(() => { marakiSaveTimer = null; saveState(); }, 500);
+      }
+      function flushMarakiSave() {
+        if (marakiSaveTimer) { clearTimeout(marakiSaveTimer); marakiSaveTimer = null; saveState(); }
+      }
+      document.getElementById('maraki-inputs-grid').addEventListener('focusout', flushMarakiSave);
+      document.getElementById('manual-extras-grid').addEventListener('focusout', flushMarakiSave);
+      document.getElementById('maraki-inputs-grid').addEventListener('change', flushMarakiSave);
+      document.getElementById('manual-extras-grid').addEventListener('change', flushMarakiSave);
+
       document.getElementById('maraki-inputs-grid').addEventListener('input', (e) => {
         const inp = e.target.closest('input[data-maraki-count]');
         if (!inp) return;
         const k = state.marakiColors.find((x) => x.id === inp.dataset.marakiCount);
         if (!k) return;
         k.count = Math.max(0, Number(inp.value || 0));
-        saveState();
+        scheduleMarakiSave();
         let mkGross = 0, mkOwner = 0;
         state.marakiColors.forEach((c) => {
           mkGross += Number(c.count || 0) * Number(c.price || 0);
@@ -1942,7 +1966,7 @@
         const x = (state.manualExtras || []).find((item) => item.id === inp.dataset.extraCount);
         if (!x) return;
         x.count = Math.max(0, Number(inp.value || 0));
-        saveState();
+        scheduleMarakiSave();
         let mkGross = 0, mkOwner = 0;
         state.marakiColors.forEach((c) => {
           mkGross += Number(c.count || 0) * Number(c.price || 0);
