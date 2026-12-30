@@ -806,6 +806,107 @@
       let state = loadState();
       let cafeDocRef = null;
       let lastLocalSaveTs = 0;
+      const OPERATOR_TIMEOUT_MS = 5 * 60 * 1000;
+      const SYNC_INTERVAL_MS = 2 * 60 * 1000;
+      let mySessionToken = null;
+      let liveActiveOperator = null;
+      let lastWakeSyncTs = 0;
+
+      function isOperatorActive(op) {
+        return !!(op && op.token && (Date.now() - Number(op.heartbeatAt || 0) < OPERATOR_TIMEOUT_MS));
+      }
+
+      function claimOperatorSlot(name, isMaster) {
+        const cur = liveActiveOperator;
+        if (isOperatorActive(cur) && cur.token !== mySessionToken) {
+          if (!isMaster) {
+            toast(`السيستم مفتوح حالياً عند: ${cur.name} — لازم يسجّل خروج الأول`);
+            alert(`السيستم مفتوح حالياً عند: ${cur.name}
+لازم يسجّل خروج الأول قبل ما يوزر تاني يفتح.`);
+            return false;
+          }
+          if (!confirm(`المستخدم "${cur.name}" فاتح حالياً — تدخل كـ Master وتخرّجه؟`)) {
+            return false;
+          }
+        }
+        mySessionToken = `cf-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        const opObj = { name: name || 'Master', token: mySessionToken, heartbeatAt: Date.now() };
+        liveActiveOperator = opObj;
+        if (cafeDocRef) {
+          cafeDocRef.update({ activeOperator: opObj }).catch(() => {
+            cafeDocRef.set({ activeOperator: opObj }, { merge: true }).catch(() => {});
+          });
+        }
+        return true;
+      }
+
+      function releaseOperatorSlot() {
+        const tokenToClear = mySessionToken;
+        mySessionToken = null;
+        if (liveActiveOperator && (!tokenToClear || liveActiveOperator.token === tokenToClear)) {
+          liveActiveOperator = null;
+          if (cafeDocRef) {
+            cafeDocRef.update({ activeOperator: null }).catch(() => {});
+          }
+        }
+      }
+
+      function sendOperatorHeartbeat() {
+        if (!cafeDocRef || !mySessionToken) return;
+        if (ui.role !== 'master' && ui.role !== 'user') return;
+        const name = ui.role === 'master' ? 'Master' : (ui.currentUser ? ui.currentUser.name : 'مستخدم');
+        const opObj = { name, token: mySessionToken, heartbeatAt: Date.now() };
+        liveActiveOperator = opObj;
+        cafeDocRef.update({ activeOperator: opObj }).catch(() => {});
+      }
+
+      function applyIncomingCafeData(data) {
+        if (!data) return;
+        if (data.activeOperator !== undefined) {
+          liveActiveOperator = data.activeOperator || null;
+          if ((ui.role === 'master' || ui.role === 'user') && mySessionToken && liveActiveOperator && liveActiveOperator.token && liveActiveOperator.token !== mySessionToken) {
+            mySessionToken = null;
+            ui.role = 'locked';
+            ui.currentUser = null;
+            renderAll();
+            toast(`تم تسجيل الدخول من جهاز آخر (${liveActiveOperator.name || 'Master'})`);
+            return;
+          }
+        }
+        if (data.state && typeof data.state === 'object') {
+          const incomingTs = Number(data.updatedAt || 0);
+          if (incomingTs && incomingTs < lastLocalSaveTs) return;
+          if (incomingTs) lastLocalSaveTs = incomingTs;
+          const defs = defaultState();
+          state = Object.assign(defs, data.state, {
+            settings: Object.assign(defs.settings, data.state.settings || {})
+          });
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          renderAll();
+        }
+      }
+
+      function forceCafeServerSync(sendPulse = false) {
+        if (!cafeDocRef) return;
+        lastWakeSyncTs = Date.now();
+        cafeDocRef.get({ source: 'server' }).then((snap) => {
+          setCloudBadge(true, 'متصل لايف');
+          if (snap.exists) applyIncomingCafeData(snap.data());
+          if (sendPulse) sendOperatorHeartbeat();
+        }).catch(() => {});
+      }
+
+      setInterval(() => forceCafeServerSync(true), SYNC_INTERVAL_MS);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && Date.now() - lastWakeSyncTs > 4000) {
+          forceCafeServerSync(true);
+        }
+      });
+      window.addEventListener('focus', () => {
+        if (Date.now() - lastWakeSyncTs > 4000) {
+          forceCafeServerSync(true);
+        }
+      });
 
       function setCloudBadge(online, text) {
         const el = document.getElementById('cafe-cloud-badge');
@@ -823,7 +924,7 @@
           cafeDocRef.set({
             state,
             updatedAt: lastLocalSaveTs
-          }).catch(() => setCloudBadge(false, 'محلي فقط'));
+          }, { merge: true }).catch(() => setCloudBadge(false, 'محلي فقط'));
         }
       }
 
@@ -842,18 +943,9 @@
             (snap) => {
               setCloudBadge(true, 'متصل لايف');
               if (snap.exists) {
-                const data = snap.data();
-                if (data && data.state && typeof data.state === 'object') {
-                  if (Number(data.updatedAt || 0) < lastLocalSaveTs) return;
-                  const defs = defaultState();
-                  state = Object.assign(defs, data.state, {
-                    settings: Object.assign(defs.settings, data.state.settings || {})
-                  });
-                  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-                  renderAll();
-                }
+                applyIncomingCafeData(snap.data());
               } else {
-                cafeDocRef.set({ state, updatedAt: Date.now() }).catch(() => {});
+                cafeDocRef.set({ state, updatedAt: Date.now() }, { merge: true }).catch(() => {});
               }
             },
             () => {
@@ -1774,6 +1866,7 @@
         const pin = document.getElementById('login-pin').value.trim();
         const err = document.getElementById('login-error');
         if (pin === String(state.settings.masterPin)) {
+          if (!claimOperatorSlot('Master', true)) return;
           ui.role = 'master';
           ui.currentUser = null;
           ui.activeTab = 'pos';
@@ -1786,6 +1879,7 @@
         }
         const matched = state.users.find((u) => String(u.pin) === pin);
         if (matched) {
+          if (!claimOperatorSlot(matched.name, false)) return;
           ui.role = 'user';
           ui.currentUser = matched;
           ui.activeTab = 'pos';
@@ -1804,6 +1898,7 @@
       });
 
       document.getElementById('btn-logout').addEventListener('click', () => {
+        releaseOperatorSlot();
         ui.role = 'locked';
         ui.currentUser = null;
         renderAll();
