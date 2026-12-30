@@ -51,7 +51,14 @@
     }
     @media (min-width: 768px) {
       #bg-layer {
-        background-size: contain;
+        background-image:
+          linear-gradient(180deg, rgba(9, 13, 22, var(--overlay-top)), rgba(9, 13, 22, var(--overlay-bottom))),
+          url('./bg-desktop.jpg'),
+          url('./bg.jpg'),
+          radial-gradient(circle at 12% 8%, rgba(245, 158, 11, 0.14), transparent 36%),
+          radial-gradient(circle at 88% 12%, rgba(234, 88, 12, 0.12), transparent 38%),
+          radial-gradient(circle at 50% 90%, rgba(16, 185, 129, 0.08), transparent 40%);
+        background-size: cover;
         background-position: center;
       }
     }
@@ -613,6 +620,51 @@
   </main>
 
   <!-- Receipt Modal -->
+  <!-- Edit Archive Modal -->
+  <div id="edit-archive-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-3xl bg-slate-900 border border-amber-500/40 p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h3 class="text-base font-extrabold text-white">تعديل يوم في الأرشيف</h3>
+          <p id="ea-subtitle" class="text-[11px] text-amber-300 mt-0.5"></p>
+        </div>
+        <button id="btn-ea-close" type="button" class="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">✕</button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <label class="block space-y-1">
+          <span class="text-[11px] font-bold text-slate-300">إجمالي البيع (ج)</span>
+          <input id="ea-total" type="number" step="0.5" min="0" dir="ltr" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm font-bold text-white num focus:outline-none focus:border-amber-500" />
+        </label>
+        <label class="block space-y-1">
+          <span class="text-[11px] font-bold text-amber-300">حساب Master (ج)</span>
+          <input id="ea-owner" type="number" step="0.5" min="0" dir="ltr" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm font-bold text-white num focus:outline-none focus:border-amber-500" />
+        </label>
+        <label class="block space-y-1">
+          <span class="text-[11px] font-bold text-rose-300">المصاريف (ج)</span>
+          <input id="ea-exp" type="number" step="0.5" min="0" dir="ltr" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm font-bold text-white num focus:outline-none focus:border-rose-500" />
+        </label>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5 rounded-2xl bg-slate-950/75 border border-slate-800 p-3 text-center text-xs">
+        <div>
+          <p class="text-slate-400">الإكرامية (تلقائي)</p>
+          <p id="ea-tip-preview" class="text-sm font-extrabold text-emerald-400 num mt-0.5">0.00 ج</p>
+        </div>
+        <div>
+          <p class="text-slate-400">الصافي (تلقائي)</p>
+          <p id="ea-net-preview" class="text-sm font-extrabold text-cyan-300 num mt-0.5">0.00 ج</p>
+        </div>
+      </div>
+      <label class="block space-y-1">
+        <span class="text-[11px] font-bold text-slate-300">تفاصيل الأصناف / ملاحظة</span>
+        <textarea id="ea-summary" rows="3" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"></textarea>
+      </label>
+      <div class="flex gap-2">
+        <button id="btn-ea-save" type="button" class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm transition">حفظ التعديل</button>
+        <button id="btn-ea-cancel" type="button" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm transition">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
   <div id="receipt-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-sm rounded-2xl bg-slate-900 border border-slate-700 p-5 space-y-4 shadow-2xl">
       <div class="text-center space-y-1">
@@ -661,6 +713,7 @@
         deleteExpense: 'حذف مصاريف',
         settlement: 'تصفية الحساب والمراكي',
         archives: 'الأرشيف اليومي',
+        editArchives: 'تعديل الأرشيف اليومي',
         inventory: 'المخزون والجرد',
         manage: 'الإدارة (المنيو والمراكي والترابيزات)',
         qr: 'QR الترابيزات',
@@ -955,7 +1008,7 @@
         const tabs = [
           ['pos', can('pos') || can('confirmQr') || can('closeBills')],
           ['kitchen', can('kitchen')],
-          ['settlement', can('settlement') || can('archives')],
+          ['settlement', can('settlement') || can('archives') || can('editArchives')],
           ['expenses', can('addExpense') || can('deleteExpense')],
           ['loyalty', can('viewCustomers') || can('loyaltyApprove')],
           ['inventory', can('inventory')],
@@ -984,7 +1037,7 @@
         const navDefs = [
           ['pos', 'الكاشير', can('pos') || can('confirmQr') || can('closeBills')],
           ['kitchen', `الطلبات${state.kitchenQueue.length ? ` (${state.kitchenQueue.length})` : ''}`, can('kitchen')],
-          ['settlement', 'تصفية الحساب', can('settlement') || can('archives')],
+          ['settlement', 'تصفية الحساب', can('settlement') || can('archives') || can('editArchives')],
           ['expenses', 'المصاريف', can('addExpense') || can('deleteExpense')],
           ['loyalty', `الزباين والولاء${state.loyaltyClaims.length ? ` (${state.loyaltyClaims.length})` : ''}`, can('viewCustomers') || can('loyaltyApprove')],
           ['inventory', 'المخزون', can('inventory')],
@@ -1205,6 +1258,7 @@
                 <span class="text-xs font-extrabold text-amber-300">${esc(a.type)} • ${esc(a.dateLabel)}</span>
                 <div class="flex items-center gap-2">
                   <span class="text-[11px] text-slate-400">بواسطة: ${esc(a.closedBy || '—')}</span>
+                  ${(ui.role === 'master' || can('editArchives')) ? `<button type="button" data-edit-archive="${a.id}" class="px-2 py-0.5 rounded-lg bg-amber-950/70 hover:bg-amber-900/70 border border-amber-500/40 text-amber-200 text-[10px] font-bold">تعديل</button>` : ''}
                   ${ui.role === 'master' ? `<button type="button" data-del-archive="${a.id}" class="px-2 py-0.5 rounded-lg bg-rose-950/70 hover:bg-rose-900/70 border border-rose-500/40 text-rose-200 text-[10px] font-bold">حذف</button>` : ''}
                 </div>
               </div>
@@ -1216,6 +1270,7 @@
                 <span class="text-slate-300">الصافي: <strong class="text-cyan-300 num">${Number(a.netOwner).toFixed(2)} ج</strong></span>
               </div>
               ${a.itemsSummary ? `<p class="text-[11px] text-slate-400">${esc(a.itemsSummary)}</p>` : ''}
+              ${a.editedBy ? `<p class="text-[10px] text-amber-300/80">آخر تعديل: ${esc(a.editedBy)}${a.editedAtLabel ? ` • ${esc(a.editedAtLabel)}` : ''}</p>` : ''}
             </div>
           `).join('');
         }
@@ -1904,6 +1959,11 @@
       document.getElementById('tab-settlement').addEventListener('click', (e) => {
         const mb = e.target.closest('button[data-settle-mode]');
         if (mb) { ui.settleMode = mb.dataset.settleMode; renderSettlement(); return; }
+        const ea = e.target.closest('button[data-edit-archive]');
+        if (ea && (ui.role === 'master' || can('editArchives'))) {
+          openEditArchiveModal(ea.dataset.editArchive);
+          return;
+        }
         const da = e.target.closest('button[data-del-archive]');
         if (da && ui.role === 'master') {
           if (confirm('متأكد إنك عايز تحذف اليوم ده من الأرشيف؟')) {
@@ -2530,6 +2590,63 @@
         it.qty = Math.max(0, Number(inp.value || 0));
         saveState();
         renderInventory();
+      });
+
+      let editingArchiveId = null;
+      function updateEditArchivePreview() {
+        const total = Number(document.getElementById('ea-total').value || 0);
+        const owner = Number(document.getElementById('ea-owner').value || 0);
+        const exp = Number(document.getElementById('ea-exp').value || 0);
+        document.getElementById('ea-tip-preview').textContent = `${(total - owner).toFixed(2)} ج`;
+        document.getElementById('ea-net-preview').textContent = `${(owner - exp).toFixed(2)} ج`;
+      }
+      function openEditArchiveModal(id) {
+        const a = (state.archives || []).find((x) => x.id === id);
+        if (!a) return;
+        editingArchiveId = id;
+        document.getElementById('ea-subtitle').textContent = `${a.type || ''} • ${a.dateLabel || ''}`;
+        document.getElementById('ea-total').value = Number(a.total || 0);
+        document.getElementById('ea-owner').value = Number(a.ownerTotal || 0);
+        document.getElementById('ea-exp').value = Number(a.expensesTotal || 0);
+        document.getElementById('ea-summary').value = a.itemsSummary || '';
+        updateEditArchivePreview();
+        document.getElementById('edit-archive-modal').classList.remove('hidden');
+      }
+      function closeEditArchiveModal() {
+        editingArchiveId = null;
+        document.getElementById('edit-archive-modal').classList.add('hidden');
+      }
+      ['ea-total', 'ea-owner', 'ea-exp'].forEach((id) => {
+        document.getElementById(id).addEventListener('input', updateEditArchivePreview);
+      });
+      document.getElementById('btn-ea-close').addEventListener('click', closeEditArchiveModal);
+      document.getElementById('btn-ea-cancel').addEventListener('click', closeEditArchiveModal);
+      document.getElementById('btn-ea-save').addEventListener('click', () => {
+        if (!editingArchiveId) return;
+        if (!(ui.role === 'master' || can('editArchives'))) {
+          toast('ليس لديك صلاحية تعديل الأرشيف');
+          closeEditArchiveModal();
+          return;
+        }
+        const a = (state.archives || []).find((x) => x.id === editingArchiveId);
+        if (!a) { closeEditArchiveModal(); return; }
+        const total = Math.max(0, Number(document.getElementById('ea-total').value || 0));
+        const ownerTotal = Math.max(0, Number(document.getElementById('ea-owner').value || 0));
+        const expensesTotal = Math.max(0, Number(document.getElementById('ea-exp').value || 0));
+        const now = new Date();
+        a.total = total;
+        a.ownerTotal = ownerTotal;
+        a.expensesTotal = expensesTotal;
+        a.tip = total - ownerTotal;
+        a.netOwner = ownerTotal - expensesTotal;
+        a.itemsSummary = document.getElementById('ea-summary').value.trim();
+        a.editedBy = actorName();
+        a.editedAt = now.getTime();
+        a.editedAtLabel = `${now.toLocaleDateString('ar-EG')} • ${now.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}`;
+        saveState();
+        renderSettlement();
+        closeEditArchiveModal();
+        toast('تم تعديل اليوم في الأرشيف بنجاح ✓');
       });
 
       document.getElementById('btn-rc-close').addEventListener('click', () => {
