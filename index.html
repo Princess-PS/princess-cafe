@@ -356,6 +356,7 @@
               <input id="mk-exp-amount" type="number" min="0" step="0.5" dir="ltr" placeholder="المبلغ (ج)" class="sm:col-span-3 rounded-xl bg-slate-900 border border-rose-500/40 px-3 py-2 text-xs sm:text-sm text-white num focus:outline-none focus:border-rose-400" />
               <button id="btn-mk-add-exp" type="button" class="sm:col-span-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-extrabold transition">إضافة</button>
             </div>
+            <div id="mk-expenses-list" class="space-y-1.5 pt-1"></div>
           </div>
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-2">
             <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-3">
@@ -1581,6 +1582,7 @@
                 <span class="text-slate-300">الصافي: <strong class="text-cyan-300 num">${Number(a.netOwner).toFixed(2)} ج</strong></span>
               </div>
               ${a.itemsSummary ? `<p class="text-[11px] text-slate-400">${esc(a.itemsSummary)}</p>` : ''}
+              ${Array.isArray(a.expensesSnapshot) && a.expensesSnapshot.length > 0 ? `<p class="text-[11px] text-rose-300/90">المصاريف: ${a.expensesSnapshot.map((ex) => `${esc(ex.title || '')} ${Number(ex.amount || 0).toFixed(0)} ج`).join(' • ')}</p>` : ''}
               ${a.editedBy ? `<p class="text-[10px] text-amber-300/80">آخر تعديل: ${esc(a.editedBy)}${a.editedAtLabel ? ` • ${esc(a.editedAtLabel)}` : ''}</p>` : ''}
             </div>
           `).join('');
@@ -1643,6 +1645,26 @@
 
         const totalExp = s.expTotal;
         document.getElementById('mk-total-exp').textContent = totalExp.toFixed(2);
+        const mkExpList = document.getElementById('mk-expenses-list');
+        if (mkExpList) {
+          if (!Array.isArray(state.expenses) || state.expenses.length === 0) {
+            mkExpList.innerHTML = '';
+          } else {
+            const canDelExp = ui.role === 'master' || can('deleteExpense');
+            mkExpList.innerHTML = state.expenses.map((ex) => `
+              <div class="flex items-center justify-between gap-2 rounded-xl bg-slate-900/80 border border-slate-800 px-3 py-1.5 text-xs">
+                <div class="min-w-0 truncate">
+                  <span class="font-bold text-white">${esc(ex.title || '')}</span>
+                  ${ex.createdAt ? `<span class="text-[10px] text-slate-400 mr-1.5 num">${new Date(ex.createdAt).toLocaleDateString('ar-EG')} • ${formatTime(ex.createdAt)}</span>` : ''}
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span class="font-black text-rose-400 num">-${Number(ex.amount || 0).toFixed(2)} ج</span>
+                  ${canDelExp ? `<button type="button" data-mk-del-exp="${ex.id}" class="px-2 py-0.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 border border-rose-500/40 text-rose-200 text-[10px] font-bold">حذف</button>` : ''}
+                </div>
+              </div>
+            `).join('');
+          }
+        }
         document.getElementById('mk-gross').textContent = mkGross.toFixed(2);
         document.getElementById('mk-owner').textContent = mkOwner.toFixed(2);
         document.getElementById('mk-tip').textContent = (mkGross - mkOwner).toFixed(2);
@@ -2409,6 +2431,19 @@
           loadArchiveIntoMaraki(ea.dataset.editArchive);
           return;
         }
+        const delMkExp = e.target.closest('button[data-mk-del-exp]');
+        if (delMkExp && (ui.role === 'master' || can('deleteExpense'))) {
+          const eid = delMkExp.dataset.mkDelExp;
+          const targetExp = (state.expenses || []).find((ex) => ex.id === eid);
+          if (targetExp && confirm(`تحذف مصروف "${targetExp.title}" (${Number(targetExp.amount || 0).toFixed(2)} ج)؟`)) {
+            state.expenses = (state.expenses || []).filter((ex) => ex.id !== eid);
+            saveState();
+            renderSettlement();
+            if (typeof renderExpenses === 'function') renderExpenses();
+            toast('تم حذف المصروف ✓');
+          }
+          return;
+        }
         const da = e.target.closest('button[data-del-archive]');
         if (da && ui.role === 'master') {
           if (confirm('متأكد إنك عايز تحذف اليوم ده من الأرشيف؟')) {
@@ -2725,11 +2760,13 @@
               }
             });
 
-            const expVal = Number(target.expensesTotal || 0);
+            const expVal = computeSalesSummary().expTotal;
             target.total = mkGross;
             target.ownerTotal = mkOwner;
             target.tip = mkGross - mkOwner;
+            target.expensesTotal = expVal;
             target.netOwner = mkOwner - expVal;
+            target.expensesSnapshot = (state.expenses || []).map((ex) => Object.assign({}, ex));
             target.itemsSummary = parts.join(' • ');
             target.marakiSnapshot = marakiSnapshot;
             target.extrasSnapshot = extrasSnapshot;
@@ -2818,6 +2855,7 @@
           expensesTotal: s.expTotal,
           netOwner: s.netOwner,
           itemsSummary: s.rows.map((r) => `${r.qty} ${r.name}`).join(' • '),
+          expensesSnapshot: (state.expenses || []).map((ex) => Object.assign({}, ex)),
           closedBy: actorName()
         });
         const MAX_ARCHIVE_DAYS = 100;
