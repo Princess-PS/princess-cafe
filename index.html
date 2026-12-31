@@ -1288,7 +1288,7 @@
         const name = actorName();
         if (lastWm !== name) {
           lastWm = name;
-          const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="150"><text x="50%" y="50%" text-anchor="middle" dominant-baseline="middle" fill="rgba(255,255,255,0.055)" font-family="Cairo, system-ui, sans-serif" font-size="16" font-weight="700" transform="rotate(-24 120 75)">${esc(name)}</text></svg>`;
+          const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="150"><text x="50%" y="50%" text-anchor="middle" dominant-baseline="middle" fill="rgba(255,255,255,0.15)" font-family="Cairo, system-ui, sans-serif" font-size="16" font-weight="700" transform="rotate(-24 120 75)">${esc(name)}</text></svg>`;
           el.style.backgroundImage = `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`;
         }
         el.style.display = 'block';
