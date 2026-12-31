@@ -161,6 +161,18 @@
           <p class="text-xs text-amber-200/80 font-semibold">برنسيس كافيه • نظام الإدارة والكاشير</p>
         </div>
         <div class="space-y-2.5 text-right">
+          <div class="space-y-1">
+            <label for="login-role-select" class="block text-xs font-bold text-slate-300">القسم <span class="text-[11px] font-normal text-slate-400">(Master يكتب الرمز مباشرة)</span></label>
+            <select id="login-role-select" class="w-full rounded-2xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm font-bold text-white focus:outline-none focus:border-amber-500">
+              <option value="">— اختر القسم (للموظفين) —</option>
+            </select>
+          </div>
+          <div id="login-user-wrap" class="hidden space-y-1">
+            <label for="login-user-select" class="block text-xs font-bold text-slate-300">اليوزر</label>
+            <select id="login-user-select" class="w-full rounded-2xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm font-bold text-white focus:outline-none focus:border-amber-500">
+              <option value="">— اختر اليوزر —</option>
+            </select>
+          </div>
           <label for="login-pin" class="block text-xs font-bold text-slate-300">أدخل رمز الدخول (PIN)</label>
           <input id="login-pin" type="password" inputmode="numeric" maxlength="10" dir="ltr" placeholder="••••" class="w-full rounded-2xl bg-slate-950 border border-slate-700 px-4 py-3 text-center text-xl font-black text-white num tracking-[0.4em] focus:outline-none focus:border-amber-500" />
           <p id="login-error" class="hidden text-xs font-bold text-rose-400 text-center">الرمز غير صحيح</p>
@@ -489,6 +501,23 @@
     </section>
 
     <!-- Settings View -->
+    <!-- Action Log Dedicated Tab (Master or viewActionLog perm) -->
+    <section id="tab-actions" class="hidden space-y-4">
+      <div class="cafe-card rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm sm:text-base font-extrabold text-white flex items-center gap-2">
+              <span>سجل الأكشن (النشاط)</span>
+              <span id="action-log-badge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-800 text-amber-300 num">0 / 250</span>
+            </h2>
+            <p class="text-[11px] text-slate-400">كل حركة تحصل في الكافيه (مراكي، أرشفة، تعديل أرشيف، مصاريف، مخزون، مستخدمين) باسم اليوزر والوقت</p>
+          </div>
+          <button id="btn-clear-action-log" type="button" class="px-3 py-1.5 rounded-xl bg-rose-950/70 hover:bg-rose-900/70 border border-rose-500/40 text-rose-200 text-xs font-bold transition">مسح السجل</button>
+        </div>
+        <div id="action-log-list" class="max-h-[65vh] overflow-y-auto space-y-1.5 pl-1"></div>
+      </div>
+    </section>
+
     <section id="tab-settings" class="hidden space-y-5">
       <!-- General & Loyalty -->
       <div class="cafe-card rounded-2xl p-4 sm:p-5 space-y-4">
@@ -530,9 +559,21 @@
       <!-- Users & Permissions -->
       <div class="cafe-card rounded-2xl p-4 sm:p-5 space-y-4">
         <h3 class="text-base font-extrabold text-white">المستخدمين والصلاحيات</h3>
+        <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="text-xs font-extrabold text-amber-300">أقسام الدخول (تظهر في شاشة تسجيل الدخول)</h4>
+            <span class="text-[10px] text-slate-400">ضيف أو احذف أي قسم (مثل: كاشير، بوفيه، أدمن...)</span>
+          </div>
+          <div id="roles-list" class="flex flex-wrap gap-1.5"></div>
+          <div class="flex gap-2">
+            <input id="new-role-name" type="text" placeholder="اسم قسم جديد (مثلاً: مخزن)" class="flex-1 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500" />
+            <button id="btn-add-role" type="button" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold transition shrink-0">+ إضافة قسم</button>
+          </div>
+        </div>
         <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-3">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <input id="new-user-name" type="text" placeholder="اسم الموظف" class="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500" />
+            <select id="new-user-role" class="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-amber-500"></select>
             <input id="new-user-pin" type="text" dir="ltr" maxlength="10" placeholder="PIN (مثلاً 2222)" class="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white num focus:outline-none focus:border-amber-500" />
           </div>
           <div id="new-user-perms" class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]"></div>
@@ -665,6 +706,34 @@
     </div>
   </div>
 
+  <!-- Edit User Name & Permissions Modal -->
+  <div id="edit-user-info-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-3xl bg-slate-900 border border-amber-500/40 p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="text-base font-extrabold text-white">تعديل بيانات وصلاحيات المستخدم</h3>
+        <button id="btn-cancel-user-info-x" type="button" class="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">✕</button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <label class="block space-y-1">
+          <span class="text-xs font-bold text-slate-300">اسم المستخدم</span>
+          <input id="edit-user-name-input" type="text" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm font-bold text-white focus:outline-none focus:border-amber-500" />
+        </label>
+        <label class="block space-y-1">
+          <span class="text-xs font-bold text-slate-300">القسم</span>
+          <select id="edit-user-role-select" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm font-bold text-white focus:outline-none focus:border-amber-500"></select>
+        </label>
+      </div>
+      <div class="space-y-1.5">
+        <p class="text-xs font-bold text-amber-300">الصلاحيات</p>
+        <div id="edit-user-perms-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-200"></div>
+      </div>
+      <div class="flex gap-2 pt-1">
+        <button id="btn-save-user-info" type="button" class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm transition">حفظ التعديلات</button>
+        <button id="btn-cancel-user-info" type="button" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm transition">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
   <div id="receipt-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-sm rounded-2xl bg-slate-900 border border-slate-700 p-5 space-y-4 shadow-2xl">
       <div class="text-center space-y-1">
@@ -717,6 +786,8 @@
         inventory: 'المخزون والجرد',
         manage: 'الإدارة (المنيو والمراكي والترابيزات)',
         qr: 'QR الترابيزات',
+        viewActionLog: 'رؤية سجل الأكشن (النشاط)',
+        overrideOperator: 'الدخول وإخراج المستخدم الحالي',
         settings: 'الإعدادات (Master والمستخدمين)'
       };
 
@@ -736,7 +807,8 @@
             masterPin: '1234',
             loyaltyTarget: 100,
             loyaltyReward: 15,
-            cardOpacity: 80
+            cardOpacity: 80,
+            roles: ['كاشير', 'بوفيه', 'أدمن']
           },
           menu: [
             { id: 'm1', name: 'شاي', category: 'ساخن', color: 'green', price: 10, ownerPrice: 9 },
@@ -773,6 +845,7 @@
           sales: [], // closed sales today {id, target, items, total, ownerTotal, createdAt, by}
           expenses: [], // {id, title, amount, by, createdAt}
           archives: [], // {id, type, dateLabel, total, ownerTotal, tip, expensesTotal, netOwner, itemsSummary, closedBy}
+          actionLog: [], // {id, at, actor, action, details}
           customers: {}, // phone -> {phone, name, visits, visitDates[], weeklySpend, weekStart, rewardsAvailable, totalSpent}
           loyaltyClaims: [], // {id, phone, name, amount, createdAt}
           users: [], // {id, name, pin, perms}
@@ -785,8 +858,12 @@
           const raw = localStorage.getItem(STORAGE_KEY);
           if (!raw) return defaultState();
           const parsed = JSON.parse(raw);
+          const mergedSettings = Object.assign(defaultState().settings, parsed.settings || {});
+          if (!Array.isArray(mergedSettings.roles) || mergedSettings.roles.length === 0) {
+            mergedSettings.roles = ['كاشير', 'بوفيه', 'أدمن'];
+          }
           return Object.assign(defaultState(), parsed, {
-            settings: Object.assign(defaultState().settings, parsed.settings || {})
+            settings: mergedSettings
           });
         } catch (e) {
           return defaultState();
@@ -825,7 +902,7 @@
 لازم يسجّل خروج الأول قبل ما يوزر تاني يفتح.`);
             return false;
           }
-          if (!confirm(`المستخدم "${cur.name}" فاتح حالياً — تدخل كـ Master وتخرّجه؟`)) {
+          if (!confirm(`المستخدم "${cur.name}" فاتح حالياً — تدخل وتخرّجه؟`)) {
             return false;
           }
         }
@@ -896,6 +973,47 @@
         }).catch(() => {});
       }
 
+      const MAX_ACTION_LOG = 250;
+      function logAction(action, details = '') {
+        if (!Array.isArray(state.actionLog)) state.actionLog = [];
+        state.actionLog.unshift({
+          id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          at: Date.now(),
+          actor: actorName(),
+          action: String(action || ''),
+          details: String(details || '')
+        });
+        if (state.actionLog.length > MAX_ACTION_LOG) {
+          state.actionLog = state.actionLog.slice(0, MAX_ACTION_LOG);
+        }
+      }
+
+      function renderActionLog() {
+        const listEl = document.getElementById('action-log-list');
+        const badgeEl = document.getElementById('action-log-badge');
+        if (!listEl || !badgeEl) return;
+        const log = Array.isArray(state.actionLog) ? state.actionLog : [];
+        badgeEl.textContent = `${log.length} / ${MAX_ACTION_LOG}`;
+        const clrBtn = document.getElementById('btn-clear-action-log');
+        if (clrBtn) clrBtn.classList.toggle('hidden', ui.role !== 'master');
+        if (log.length === 0) {
+          listEl.innerHTML = `<p class="text-xs text-slate-500 text-center py-4">لا توجد عمليات مسجلة بعد</p>`;
+          return;
+        }
+        listEl.innerHTML = log.map((e) => `
+          <div class="rounded-xl bg-slate-950/75 border border-slate-800 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="min-w-0">
+              <span class="font-extrabold text-amber-300">${esc(e.actor || '—')}</span>
+              <span class="text-white font-bold mx-1">• ${esc(e.action || '')}</span>
+              ${e.details ? `<span class="text-slate-300">${esc(e.details)}</span>` : ''}
+            </div>
+            <span class="text-[11px] text-slate-400 num shrink-0">${new Date(e.at || Date.now()).toLocaleDateString('en-CA')} • ${formatTime(e.at)}</span>
+          </div>
+        `).join('');
+      }
+
+      let lastActivityTs = Date.now();
+
       setInterval(() => forceCafeServerSync(true), SYNC_INTERVAL_MS);
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible' && Date.now() - lastWakeSyncTs > 4000) {
@@ -907,6 +1025,68 @@
           forceCafeServerSync(true);
         }
       });
+
+      function getCafeRoles() {
+        const raw = state.settings && Array.isArray(state.settings.roles) ? state.settings.roles : [];
+        const clean = raw.map((r) => String(r || '').trim()).filter(Boolean);
+        return clean.length ? clean : ['كاشير', 'بوفيه', 'أدمن'];
+      }
+
+      function renderLoginDropdowns() {
+        const roleSel = document.getElementById('login-role-select');
+        const userWrap = document.getElementById('login-user-wrap');
+        const userSel = document.getElementById('login-user-select');
+        if (!roleSel || !userSel || !userWrap) return;
+
+        const roles = getCafeRoles();
+        const prevRole = roleSel.value;
+        roleSel.innerHTML = '<option value="">— اختر القسم (للموظفين) —</option>' +
+          roles.map((r) => `<option value="${esc(r)}">${esc(r)}</option>`).join('');
+        if (prevRole && roles.includes(prevRole)) {
+          roleSel.value = prevRole;
+        }
+        updateLoginUsersForRole(true);
+      }
+
+      function updateLoginUsersForRole(preservePrev) {
+        const roleSel = document.getElementById('login-role-select');
+        const userWrap = document.getElementById('login-user-wrap');
+        const userSel = document.getElementById('login-user-select');
+        if (!roleSel || !userSel || !userWrap) return;
+
+        const selectedRole = roleSel.value;
+        if (!selectedRole) {
+          userWrap.classList.add('hidden');
+          userSel.innerHTML = '<option value="">— اختر اليوزر —</option>';
+          userSel.value = '';
+          return;
+        }
+
+        const prevUser = preservePrev ? userSel.value : '';
+        const defaultRole = getCafeRoles()[0] || 'كاشير';
+        const filtered = (Array.isArray(state.users) ? state.users : []).filter((u) => {
+          if (!u || !u.name) return false;
+          if (String(u.name).trim().toLowerCase() === 'master') return false;
+          const uRole = String(u.roleGroup || defaultRole).trim();
+          return uRole === selectedRole;
+        });
+
+        userWrap.classList.remove('hidden');
+        if (filtered.length === 0) {
+          userSel.innerHTML = '<option value="">لا يوجد يوزرات في هذا القسم</option>';
+          userSel.value = '';
+        } else if (filtered.length === 1) {
+          // Single user in this station (e.g. أدمن) -> auto-select!
+          userSel.innerHTML = `<option value="${esc(filtered[0].id)}">${esc(filtered[0].name)}</option>`;
+          userSel.value = filtered[0].id;
+        } else {
+          userSel.innerHTML = '<option value="">— اختر اليوزر —</option>' +
+            filtered.map((u) => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('');
+          if (prevUser && filtered.some((u) => String(u.id) === String(prevUser))) {
+            userSel.value = prevUser;
+          }
+        }
+      }
 
       function setCloudBadge(online, text) {
         const el = document.getElementById('cafe-cloud-badge');
@@ -1106,6 +1286,7 @@
           ['inventory', can('inventory')],
           ['manage', can('manage')],
           ['qr', can('qr')],
+          ['actions', can('viewActionLog')],
           ['settings', can('settings')]
         ];
         if (!tabs.find(([id, ok]) => id === ui.activeTab && ok)) {
@@ -1135,6 +1316,7 @@
           ['inventory', 'المخزون', can('inventory')],
           ['manage', 'الإدارة', can('manage')],
           ['qr', 'QR الترابيزات', can('qr')],
+          ['actions', 'الأكشن', can('viewActionLog')],
           ['settings', 'الإعدادات', can('settings')]
         ].filter(([, , ok]) => ok);
 
@@ -1669,6 +1851,24 @@
         document.getElementById('set-loyalty-reward').value = state.settings.loyaltyReward;
         applyCardOpacity(state.settings.cardOpacity !== undefined ? state.settings.cardOpacity : 80);
 
+        // Roles list & dropdowns
+        const roles = getCafeRoles();
+        const rolesBox = document.getElementById('roles-list');
+        if (rolesBox) {
+          rolesBox.innerHTML = roles.map((r) => `
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-900 border border-amber-500/35 text-xs font-bold text-amber-200">
+              <span>${esc(r)}</span>
+              ${roles.length > 1 ? `<button type="button" data-del-role="${esc(r)}" title="حذف القسم" class="text-rose-400 hover:text-rose-300 font-black leading-none">×</button>` : ''}
+            </span>
+          `).join('');
+        }
+        const newRoleSel = document.getElementById('new-user-role');
+        if (newRoleSel) {
+          const prevNewRole = newRoleSel.value;
+          newRoleSel.innerHTML = roles.map((r) => `<option value="${esc(r)}">${esc(r)}</option>`).join('');
+          if (prevNewRole && roles.includes(prevNewRole)) newRoleSel.value = prevNewRole;
+        }
+
         // New user perms checkboxes
         document.getElementById('new-user-perms').innerHTML = Object.entries(PERM_LABELS).map(([k, lbl]) => `
           <label class="flex items-center gap-1.5 bg-slate-900/70 border border-slate-800 rounded-lg px-2 py-1.5 cursor-pointer">
@@ -1683,19 +1883,22 @@
           ul.innerHTML = `<p class="text-xs text-slate-500">لا يوجد مستخدمين مضافين حالياً (Master فقط).</p>`;
         } else {
           ul.innerHTML = state.users.map((u) => {
+            const uRole = u.roleGroup || roles[0] || 'كاشير';
             const tags = Object.entries(PERM_LABELS).filter(([k]) => u.perms && u.perms[k]).map(([, l]) =>
               `<span class="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-slate-300">${l}</span>`
             ).join('');
             return `
               <div class="rounded-xl bg-slate-950/75 border border-slate-800 p-3 flex flex-wrap items-center justify-between gap-2">
                 <div class="space-y-1">
-                  <div class="flex items-center gap-2">
+                  <div class="flex flex-wrap items-center gap-2">
                     <span class="font-extrabold text-white text-sm">${esc(u.name)}</span>
+                    <span class="text-[10px] px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/35 font-bold">${esc(uRole)}</span>
                     <span class="text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 num">PIN: ${esc(u.pin)}</span>
                   </div>
                   <div class="flex flex-wrap gap-1">${tags || '<span class="text-[10px] text-slate-500">بدون صلاحيات</span>'}</div>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" data-edit-user-info="${u.id}" class="px-2.5 py-1.5 rounded-lg bg-amber-950/70 hover:bg-amber-900/70 border border-amber-500/35 text-amber-200 text-xs font-bold">تعديل</button>
                   <button type="button" data-edit-user-pin="${u.id}" class="px-2.5 py-1.5 rounded-lg bg-blue-950/70 hover:bg-blue-900/70 border border-blue-500/35 text-blue-200 text-xs font-bold">تغيير الباسوورد</button>
                   <button type="button" data-del-user="${u.id}" class="px-3 py-1.5 rounded-lg bg-rose-950/70 hover:bg-rose-900/70 border border-rose-500/40 text-rose-200 text-xs font-bold">حذف</button>
                 </div>
@@ -1813,11 +2016,12 @@
         if (isStaff) ensureValidTab();
         renderHeader();
 
-        ['pos', 'kitchen', 'settlement', 'expenses', 'loyalty', 'inventory', 'manage', 'qr', 'settings'].forEach((t) => {
+        ['pos', 'kitchen', 'settlement', 'expenses', 'loyalty', 'inventory', 'manage', 'qr', 'actions', 'settings'].forEach((t) => {
           document.getElementById(`tab-${t}`).classList.toggle('hidden', !isStaff || ui.activeTab !== t);
         });
 
-        if (isCT) renderCustomerTable();
+        if (isLogin) renderLoginDropdowns();
+        else if (isCT) renderCustomerTable();
         else if (isCL) renderCustomerLoyalty();
         else if (isStaff) {
           if (ui.activeTab === 'pos') renderPos();
@@ -1828,6 +2032,7 @@
           else if (ui.activeTab === 'inventory') renderInventory();
           else if (ui.activeTab === 'manage') renderManage();
           else if (ui.activeTab === 'qr') renderQrTab();
+          else if (ui.activeTab === 'actions') renderActionLog();
           else if (ui.activeTab === 'settings') renderSettings();
         }
       }
@@ -1862,34 +2067,74 @@
       }
 
       // Events
+      const loginRoleSelEl = document.getElementById('login-role-select');
+      if (loginRoleSelEl) {
+        loginRoleSelEl.addEventListener('change', () => {
+          updateLoginUsersForRole(false);
+          const err = document.getElementById('login-error');
+          if (err) err.classList.add('hidden');
+          const userSel = document.getElementById('login-user-select');
+          if (userSel && userSel.value) {
+            document.getElementById('login-pin').focus();
+          }
+        });
+      }
+
       document.getElementById('btn-login-submit').addEventListener('click', () => {
         const pin = document.getElementById('login-pin').value.trim();
         const err = document.getElementById('login-error');
+        const roleSel = document.getElementById('login-role-select');
+        const userSel = document.getElementById('login-user-select');
+        const selectedRole = roleSel ? roleSel.value : '';
+        const selectedUserId = userSel ? userSel.value : '';
+
         if (pin === String(state.settings.masterPin)) {
           if (!claimOperatorSlot('Master', true)) return;
+          lastActivityTs = Date.now();
           ui.role = 'master';
           ui.currentUser = null;
           ui.activeTab = 'pos';
           recordLogin('Master');
           document.getElementById('login-pin').value = '';
+          if (roleSel) roleSel.value = '';
+          if (userSel) userSel.value = '';
           err.classList.add('hidden');
           renderAll();
           toast('أهلاً Master 👋');
           return;
         }
-        const matched = state.users.find((u) => String(u.pin) === pin);
+
+        if (!selectedRole || !selectedUserId) {
+          err.textContent = !selectedRole
+            ? 'اختر القسم واليوزر أولاً (أو اكتب رمز Master)'
+            : 'اختر اليوزر من القائمة أولاً';
+          err.classList.remove('hidden');
+          return;
+        }
+
+        const defaultRole = getCafeRoles()[0] || 'كاشير';
+        const matched = state.users.find(
+          (u) => String(u.id) === String(selectedUserId)
+            && String(u.name || '').trim().toLowerCase() !== 'master'
+            && String(u.roleGroup || defaultRole).trim() === selectedRole
+            && String(u.pin) === pin
+        );
         if (matched) {
-          if (!claimOperatorSlot(matched.name, false)) return;
+          if (!claimOperatorSlot(matched.name, Boolean(matched.perms && matched.perms.overrideOperator))) return;
+          lastActivityTs = Date.now();
           ui.role = 'user';
           ui.currentUser = matched;
           ui.activeTab = 'pos';
           recordLogin(matched.name);
           document.getElementById('login-pin').value = '';
+          if (roleSel) roleSel.value = '';
+          if (userSel) userSel.value = '';
           err.classList.add('hidden');
           renderAll();
           toast(`أهلاً ${matched.name} 👋`);
           return;
         }
+        err.textContent = 'الرمز غير صحيح';
         err.classList.remove('hidden');
       });
 
@@ -2063,6 +2308,7 @@
         if (da && ui.role === 'master') {
           if (confirm('متأكد إنك عايز تحذف اليوم ده من الأرشيف؟')) {
             state.archives = state.archives.filter((a) => a.id !== da.dataset.delArchive);
+            logAction('حذف أرشيف', `تم حذف يوم من الأرشيف`);
             saveState();
             renderSettlement();
             toast('تم حذف اليوم من الأرشيف');
@@ -2255,6 +2501,8 @@
         renderSettlement();
         if (typeof renderInventory === 'function') renderInventory();
         const invNote = deductedNames.length > 0 ? ` • اتخصم من المخزون اليدوي: ${deductedNames.join('، ')}` : '';
+        logAction('تصفية مراكي', `بيع ${mkGross.toFixed(2)} ج • Master ${mkOwner.toFixed(2)} ج${invNote}`);
+        saveState();
         toast(prunedMk > 0
           ? `تم حفظ تصفية المراكي${invNote} وحذف ${prunedMk} يوم قديم تلقائياً`
           : `تم حفظ تصفية المراكي والجرد في الأرشيف${invNote}`);
@@ -2468,9 +2716,48 @@
         renderManage();
       });
 
+      const btnAddRole = document.getElementById('btn-add-role');
+      if (btnAddRole) {
+        btnAddRole.addEventListener('click', () => {
+          const inp = document.getElementById('new-role-name');
+          const rName = (inp ? inp.value : '').trim();
+          if (!rName) { toast('اكتب اسم القسم أولاً'); return; }
+          if (rName.toLowerCase() === 'master') { toast('لا يمكن استخدام اسم Master كقسم'); return; }
+          const roles = getCafeRoles();
+          if (roles.includes(rName)) { toast('القسم ده موجود بالفعل'); return; }
+          state.settings.roles = [...roles, rName];
+          if (inp) inp.value = '';
+          saveState();
+          renderSettings();
+          toast(`تم إضافة قسم "${rName}"`);
+        });
+      }
+      const rolesListEl = document.getElementById('roles-list');
+      if (rolesListEl) {
+        rolesListEl.addEventListener('click', (e) => {
+          const delBtn = e.target.closest('button[data-del-role]');
+          if (!delBtn) return;
+          const rName = delBtn.dataset.delRole;
+          const roles = getCafeRoles();
+          if (roles.length <= 1) { toast('لازم يكون فيه قسم واحد على الأقل'); return; }
+          const affected = state.users.filter((u) => (u.roleGroup || roles[0]) === rName);
+          const nextRoles = roles.filter((r) => r !== rName);
+          if (affected.length > 0 && !confirm(`فيه ${affected.length} مستخدم في قسم "${rName}". هيتنقلوا لقسم "${nextRoles[0]}"، موافق؟`)) return;
+          state.settings.roles = nextRoles;
+          state.users.forEach((u) => {
+            if ((u.roleGroup || roles[0]) === rName) u.roleGroup = nextRoles[0];
+          });
+          saveState();
+          renderSettings();
+          toast(`تم حذف قسم "${rName}"`);
+        });
+      }
+
       document.getElementById('btn-add-user').addEventListener('click', () => {
         const name = document.getElementById('new-user-name').value.trim();
         const pin = document.getElementById('new-user-pin').value.trim();
+        const roleSel = document.getElementById('new-user-role');
+        const roleGroup = (roleSel && roleSel.value) ? roleSel.value : (getCafeRoles()[0] || 'كاشير');
         if (!name || !pin || pin.length < 2) { toast('اكتب اسم الموظف وPIN لا يقل عن رقمين'); return; }
         if (pin === String(state.settings.masterPin) || state.users.some((u) => String(u.pin) === pin)) {
           toast('الباسوورد ده مستخدم بالفعل');
@@ -2480,7 +2767,7 @@
         document.querySelectorAll('#new-user-perms input[data-new-perm]').forEach((cb) => {
           if (cb.checked) perms[cb.dataset.newPerm] = true;
         });
-        state.users.push({ id: `u-${Date.now()}`, name, pin, perms });
+        state.users.push({ id: `u-${Date.now()}`, name, pin, roleGroup, perms });
         document.getElementById('new-user-name').value = '';
         document.getElementById('new-user-pin').value = '';
         saveState();
@@ -2519,6 +2806,30 @@
             staffPin: `Princess Cafe • تغيير باسوورد (${u.name}) : ${newPin}`
           });
           toast(`تم تغيير باسوورد ${u.name}`);
+          return;
+        }
+        const editInfoBtn = e.target.closest('button[data-edit-user-info]');
+        if (editInfoBtn) {
+          const uid = editInfoBtn.dataset.editUserInfo;
+          const u = (state.users || []).find((x) => x.id === uid);
+          if (!u) return;
+          editingUserInfoId = uid;
+          document.getElementById('edit-user-name-input').value = u.name || '';
+          const editRoleSel = document.getElementById('edit-user-role-select');
+          if (editRoleSel) {
+            const roles = getCafeRoles();
+            editRoleSel.innerHTML = roles.map((r) => `<option value="${esc(r)}">${esc(r)}</option>`).join('');
+            editRoleSel.value = roles.includes(u.roleGroup) ? u.roleGroup : roles[0];
+          }
+          const pGrid = document.getElementById('edit-user-perms-grid');
+          pGrid.innerHTML = Object.entries(PERM_LABELS).map(([k, lbl]) => `
+            <label class="flex items-center gap-2 cursor-pointer rounded-lg bg-slate-950/60 border border-slate-800 px-2.5 py-2">
+              <input type="checkbox" data-edit-perm="${k}" ${u.perms && u.perms[k] ? 'checked' : ''} class="accent-amber-500 w-4 h-4" />
+              <span>${lbl}</span>
+            </label>
+          `).join('');
+          document.getElementById('edit-user-info-modal').classList.remove('hidden');
+          setTimeout(() => document.getElementById('edit-user-name-input').focus(), 50);
           return;
         }
         const btn = e.target.closest('button[data-del-user]');
@@ -2738,11 +3049,54 @@
         a.editedBy = actorName();
         a.editedAt = now.getTime();
         a.editedAtLabel = `${now.toLocaleDateString('ar-EG')} • ${now.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}`;
+        logAction('تعديل أرشيف', `${a.type || ''} • ${a.dateLabel || ''} • بيع ${total.toFixed(2)} ج`);
         saveState();
         renderSettlement();
         closeEditArchiveModal();
         toast('تم تعديل اليوم في الأرشيف بنجاح ✓');
       });
+
+      let editingUserInfoId = null;
+      function closeEditUserInfoModal() {
+        editingUserInfoId = null;
+        document.getElementById('edit-user-info-modal').classList.add('hidden');
+      }
+      document.getElementById('btn-cancel-user-info').addEventListener('click', closeEditUserInfoModal);
+      document.getElementById('btn-cancel-user-info-x').addEventListener('click', closeEditUserInfoModal);
+      document.getElementById('btn-save-user-info').addEventListener('click', () => {
+        const u = (state.users || []).find((x) => x.id === editingUserInfoId);
+        if (!u) { closeEditUserInfoModal(); return; }
+        const newName = document.getElementById('edit-user-name-input').value.trim();
+        if (!newName) { toast('اكتب اسم المستخدم'); return; }
+        const oldName = u.name;
+        const newPerms = {};
+        document.querySelectorAll('#edit-user-perms-grid input[data-edit-perm]').forEach((cb) => {
+          newPerms[cb.dataset.editPerm] = Boolean(cb.checked);
+        });
+        const editRoleSel = document.getElementById('edit-user-role-select');
+        const newRoleGroup = (editRoleSel && editRoleSel.value) ? editRoleSel.value : (getCafeRoles()[0] || 'كاشير');
+        u.name = newName;
+        u.roleGroup = newRoleGroup;
+        u.perms = newPerms;
+        logAction('تعديل مستخدم', oldName !== newName ? `${oldName} ← ${newName} + تحديث الصلاحيات` : `تحديث صلاحيات ${newName}`);
+        saveState();
+        renderSettings();
+        closeEditUserInfoModal();
+        toast('تم حفظ بيانات وصلاحيات المستخدم ✓');
+      });
+
+      const btnClearActLog = document.getElementById('btn-clear-action-log');
+      if (btnClearActLog) {
+        btnClearActLog.addEventListener('click', () => {
+          if (ui.role !== 'master') return;
+          if (confirm('متأكد إنك عايز تمسح سجل الأكشن بالكامل؟')) {
+            state.actionLog = [];
+            saveState();
+            renderActionLog();
+            toast('تم مسح سجل الأكشن');
+          }
+        });
+      }
 
       document.getElementById('btn-rc-close').addEventListener('click', () => {
         document.getElementById('receipt-modal').classList.add('hidden');
