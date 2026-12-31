@@ -162,15 +162,15 @@
         </div>
         <div class="space-y-2.5 text-right">
           <div class="space-y-1">
-            <label for="login-role-select" class="block text-xs font-bold text-slate-300">القسم <span class="text-[11px] font-normal text-slate-400">(Master يكتب الرمز مباشرة)</span></label>
+            <label for="login-role-select" class="block text-xs font-bold text-slate-300">القسم</label>
             <select id="login-role-select" class="w-full rounded-2xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm font-bold text-white focus:outline-none focus:border-amber-500">
               <option value="">— اختر القسم (للموظفين) —</option>
             </select>
           </div>
           <div id="login-user-wrap" class="hidden space-y-1">
-            <label for="login-user-select" class="block text-xs font-bold text-slate-300">اليوزر</label>
+            <label for="login-user-select" class="block text-xs font-bold text-slate-300">User</label>
             <select id="login-user-select" class="w-full rounded-2xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm font-bold text-white focus:outline-none focus:border-amber-500">
-              <option value="">— اختر اليوزر —</option>
+              <option value="">User</option>
             </select>
           </div>
           <label for="login-pin" class="block text-xs font-bold text-slate-300">أدخل رمز الدخول (PIN)</label>
@@ -319,6 +319,12 @@
 
       <!-- Manual Maraki Calculator -->
       <div id="settle-maraki-panel" class="hidden space-y-4">
+        <div id="maraki-edit-banner" class="hidden rounded-2xl border border-amber-500/50 bg-amber-950/40 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+          <div class="text-xs sm:text-sm font-extrabold text-amber-200">
+            ✏️ <span id="maraki-edit-banner-text">جاري تعديل يوم من الأرشيف — عدّل الأعداد واضغط حفظ التعديل</span>
+          </div>
+          <button id="btn-cancel-maraki-edit" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition">إلغاء التعديل</button>
+        </div>
         <div class="cafe-card rounded-2xl p-4 space-y-4">
           <div class="flex flex-wrap items-start justify-between gap-2">
             <div>
@@ -580,6 +586,10 @@
           <button id="btn-add-user" type="button" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold transition">+ إضافة مستخدم</button>
         </div>
         <div id="users-list" class="space-y-2.5"></div>
+        <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-3.5 space-y-2">
+          <h4 class="text-xs font-extrabold text-amber-300">الأقسام المفتوحة حالياً (فك القفل عن بُعد)</h4>
+          <div id="active-stations-list" class="flex flex-wrap gap-2 text-xs"></div>
+        </div>
         <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-3.5 space-y-2">
           <h4 class="text-xs font-extrabold text-slate-300">سجل آخر دخول للمستخدمين (آخر 10)</h4>
           <div id="recent-logins-list" class="space-y-1.5 text-xs"></div>
@@ -886,68 +896,93 @@
       const OPERATOR_TIMEOUT_MS = 5 * 60 * 1000;
       const SYNC_INTERVAL_MS = 2 * 60 * 1000;
       let mySessionToken = null;
-      let liveActiveOperator = null;
+      let liveActiveOperators = {};
+      let mySessionRole = null;
       let lastWakeSyncTs = 0;
 
       function isOperatorActive(op) {
         return !!(op && op.token && (Date.now() - Number(op.heartbeatAt || 0) < OPERATOR_TIMEOUT_MS));
       }
 
-      function claimOperatorSlot(name, isMaster) {
-        const cur = liveActiveOperator;
+      function pushActiveOperatorsUpdate(mapObj) {
+        if (!cafeDocRef) return;
+        cafeDocRef.update({ activeOperators: mapObj }).catch(() => {
+          cafeDocRef.set({ activeOperators: mapObj }, { merge: true }).catch(() => {});
+        });
+      }
+
+      function clearStationLock(roleKey) {
+        if (!roleKey) return;
+        if (liveActiveOperators && liveActiveOperators[roleKey]) {
+          liveActiveOperators = Object.assign({}, liveActiveOperators);
+          delete liveActiveOperators[roleKey];
+          pushActiveOperatorsUpdate(liveActiveOperators);
+        }
+      }
+
+      function claimOperatorSlot(name, canOverride, roleKey) {
+        const key = String(roleKey || '').trim();
+        if (!key) return true; // Ghost Master has no lock
+        const cur = liveActiveOperators ? liveActiveOperators[key] : null;
         if (isOperatorActive(cur) && cur.token !== mySessionToken) {
-          if (!isMaster) {
-            toast(`السيستم مفتوح حالياً عند: ${cur.name} — لازم يسجّل خروج الأول`);
-            alert(`السيستم مفتوح حالياً عند: ${cur.name}
-لازم يسجّل خروج الأول قبل ما يوزر تاني يفتح.`);
+          if (!canOverride) {
+            toast(`قسم "${key}" مفتوح حالياً عند: ${cur.name} — لازم يسجّل خروج الأول`);
+            alert(`قسم "${key}" مفتوح حالياً عند: ${cur.name}
+لازم يسجّل خروج الأول قبل ما يوزر تاني يفتحه.`);
             return false;
           }
-          if (!confirm(`المستخدم "${cur.name}" فاتح حالياً — تدخل وتخرّجه؟`)) {
+          if (!confirm(`قسم "${key}" مفتوح حالياً باسم "${cur.name}" — تدخل وتخرّجه؟`)) {
             return false;
           }
         }
         mySessionToken = `cf-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-        const opObj = { name: name || 'Master', token: mySessionToken, heartbeatAt: Date.now() };
-        liveActiveOperator = opObj;
-        if (cafeDocRef) {
-          cafeDocRef.update({ activeOperator: opObj }).catch(() => {
-            cafeDocRef.set({ activeOperator: opObj }, { merge: true }).catch(() => {});
-          });
-        }
+        mySessionRole = key;
+        const opObj = { name: name || 'مستخدم', role: key, token: mySessionToken, heartbeatAt: Date.now() };
+        liveActiveOperators = Object.assign({}, liveActiveOperators, { [key]: opObj });
+        pushActiveOperatorsUpdate(liveActiveOperators);
         return true;
       }
 
       function releaseOperatorSlot() {
         const tokenToClear = mySessionToken;
+        const roleToClear = mySessionRole;
         mySessionToken = null;
-        if (liveActiveOperator && (!tokenToClear || liveActiveOperator.token === tokenToClear)) {
-          liveActiveOperator = null;
-          if (cafeDocRef) {
-            cafeDocRef.update({ activeOperator: null }).catch(() => {});
-          }
+        mySessionRole = null;
+        if (!tokenToClear || !roleToClear) return;
+        const cur = liveActiveOperators ? liveActiveOperators[roleToClear] : null;
+        if (cur && cur.token === tokenToClear) {
+          liveActiveOperators = Object.assign({}, liveActiveOperators);
+          delete liveActiveOperators[roleToClear];
+          pushActiveOperatorsUpdate(liveActiveOperators);
         }
       }
 
       function sendOperatorHeartbeat() {
-        if (!cafeDocRef || !mySessionToken) return;
-        if (ui.role !== 'master' && ui.role !== 'user') return;
-        const name = ui.role === 'master' ? 'Master' : (ui.currentUser ? ui.currentUser.name : 'مستخدم');
-        const opObj = { name, token: mySessionToken, heartbeatAt: Date.now() };
-        liveActiveOperator = opObj;
-        cafeDocRef.update({ activeOperator: opObj }).catch(() => {});
+        if (!cafeDocRef || !mySessionToken || !mySessionRole) return;
+        if (ui.role !== 'user') return; // Ghost Master never occupies a lock
+        const name = ui.currentUser ? ui.currentUser.name : 'مستخدم';
+        const opObj = { name, role: mySessionRole, token: mySessionToken, heartbeatAt: Date.now() };
+        liveActiveOperators = Object.assign({}, liveActiveOperators, { [mySessionRole]: opObj });
+        pushActiveOperatorsUpdate(liveActiveOperators);
       }
 
       function applyIncomingCafeData(data) {
         if (!data) return;
-        if (data.activeOperator !== undefined) {
-          liveActiveOperator = data.activeOperator || null;
-          if ((ui.role === 'master' || ui.role === 'user') && mySessionToken && liveActiveOperator && liveActiveOperator.token && liveActiveOperator.token !== mySessionToken) {
-            mySessionToken = null;
-            ui.role = 'locked';
-            ui.currentUser = null;
-            renderAll();
-            toast(`تم تسجيل الدخول من جهاز آخر (${liveActiveOperator.name || 'Master'})`);
-            return;
+        if (data.activeOperators !== undefined) {
+          liveActiveOperators = (data.activeOperators && typeof data.activeOperators === 'object') ? data.activeOperators : {};
+          if (ui.role === 'user' && mySessionToken && mySessionRole) {
+            const cur = liveActiveOperators[mySessionRole];
+            if (!cur || !cur.token || cur.token !== mySessionToken) {
+              mySessionToken = null;
+              mySessionRole = null;
+              ui.role = 'locked';
+              ui.currentUser = null;
+              renderAll();
+              toast(cur && cur.name
+                ? `تم فتح القسم من جهاز آخر (${cur.name})`
+                : 'تم إنهاء جلستك عن بُعد من الإدارة');
+              return;
+            }
           }
         }
         if (data.state && typeof data.state === 'object') {
@@ -1057,7 +1092,7 @@
         const selectedRole = roleSel.value;
         if (!selectedRole) {
           userWrap.classList.add('hidden');
-          userSel.innerHTML = '<option value="">— اختر اليوزر —</option>';
+          userSel.innerHTML = '<option value="">User</option>';
           userSel.value = '';
           return;
         }
@@ -1080,7 +1115,7 @@
           userSel.innerHTML = `<option value="${esc(filtered[0].id)}">${esc(filtered[0].name)}</option>`;
           userSel.value = filtered[0].id;
         } else {
-          userSel.innerHTML = '<option value="">— اختر اليوزر —</option>' +
+          userSel.innerHTML = '<option value="">User</option>' +
             filtered.map((u) => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('');
           if (prevUser && filtered.some((u) => String(u.id) === String(prevUser))) {
             userSel.value = prevUser;
@@ -1907,12 +1942,32 @@
           }).join('');
         }
 
-        // Recent logins
+        // Active stations (per-role locks) with remote kick button
+        const asl = document.getElementById('active-stations-list');
+        if (asl) {
+          const activeEntries = Object.entries(liveActiveOperators || {}).filter(([, op]) => isOperatorActive(op));
+          if (activeEntries.length === 0) {
+            asl.innerHTML = `<p class="text-slate-500">لا يوجد أقسام مقفولة حالياً</p>`;
+          } else {
+            const canKick = ui.role === 'master' || can('overrideOperator') || (ui.currentUser && String(ui.currentUser.roleGroup || '').trim() === 'أدمن');
+            asl.innerHTML = activeEntries.map(([rKey, op]) => `
+              <div class="inline-flex items-center gap-2 rounded-xl bg-slate-900/90 border border-emerald-500/35 px-3 py-1.5">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+                <span class="font-extrabold text-white">${esc(rKey)}:</span>
+                <span class="text-emerald-200 font-bold">${esc(op.name)}</span>
+                ${canKick ? `<button type="button" data-kick-station="${esc(rKey)}" class="mr-1 px-2 py-0.5 rounded-lg bg-rose-950 hover:bg-rose-900 border border-rose-500/45 text-rose-200 text-[10px] font-bold">إخراج</button>` : ''}
+              </div>
+            `).join('');
+          }
+        }
+
+        // Recent logins (Ghost Master hidden)
         const rl = document.getElementById('recent-logins-list');
-        if (!state.recentLogins.length) {
+        const visibleLogins = (state.recentLogins || []).filter((x) => x && String(x.name || '').trim().toLowerCase() !== 'master');
+        if (!visibleLogins.length) {
           rl.innerHTML = `<p class="text-slate-500">لا يوجد سجل دخول بعد</p>`;
         } else {
-          rl.innerHTML = state.recentLogins.map((x) => `
+          rl.innerHTML = visibleLogins.map((x) => `
             <div class="flex items-center justify-between text-slate-300 bg-slate-900/60 rounded-lg px-2.5 py-1.5">
               <span class="font-bold text-white">${esc(x.name)}</span>
               <span class="text-[11px] text-slate-400">${new Date(x.at).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' })}</span>
@@ -2089,12 +2144,40 @@
         const selectedUserId = userSel ? userSel.value : '';
 
         if (pin === String(state.settings.masterPin)) {
-          if (!claimOperatorSlot('Master', true)) return;
+          // Master impersonation: if a specific station + user is selected, enter AS that user (kicking them if open)
+          if (selectedRole && selectedUserId) {
+            const targetUser = (Array.isArray(state.users) ? state.users : []).find((u) => String(u.id) === String(selectedUserId));
+            if (targetUser) {
+              if (!claimOperatorSlot(targetUser.name, true, selectedRole)) return;
+              lastActivityTs = Date.now();
+              ui.role = 'user';
+              ui.currentUser = targetUser;
+              ui.activeTab = 'pos';
+              // Ghost entry: do NOT pollute recentLogins when Master uses Master PIN
+              document.getElementById('login-pin').value = '';
+              if (roleSel) roleSel.value = '';
+              if (userSel) userSel.value = '';
+              err.classList.add('hidden');
+              renderAll();
+              toast(`تم الدخول بحساب ${targetUser.name}`);
+              return;
+            }
+          }
+          // If Master selected an occupied station without a user, offer to unlock/kick it
+          if (selectedRole && liveActiveOperators && isOperatorActive(liveActiveOperators[selectedRole])) {
+            const occ = liveActiveOperators[selectedRole];
+            if (confirm(`قسم "${selectedRole}" مفتوح حالياً باسم "${occ.name}" — عايز تقفله وتفك القفل؟`)) {
+              clearStationLock(selectedRole);
+              toast(`تم فك قفل قسم "${selectedRole}" وإخراج ${occ.name}`);
+            }
+          }
+          // No user selected -> Ghost Master: never recorded in recentLogins, never occupies a lock
+          mySessionToken = null;
+          mySessionRole = null;
           lastActivityTs = Date.now();
           ui.role = 'master';
           ui.currentUser = null;
           ui.activeTab = 'pos';
-          recordLogin('Master');
           document.getElementById('login-pin').value = '';
           if (roleSel) roleSel.value = '';
           if (userSel) userSel.value = '';
@@ -2106,13 +2189,32 @@
 
         if (!selectedRole || !selectedUserId) {
           err.textContent = !selectedRole
-            ? 'اختر القسم واليوزر أولاً (أو اكتب رمز Master)'
+            ? 'اختر القسم واليوزر أولاً'
             : 'اختر اليوزر من القائمة أولاً';
           err.classList.remove('hidden');
           return;
         }
 
         const defaultRole = getCafeRoles()[0] || 'كاشير';
+        // Remote unlock: if an Admin (or overrideOperator user) stands on ANY occupied station and enters their PIN
+        const overrideUser = state.users.find(
+          (u) => String(u.pin) === pin
+            && String(u.name || '').trim().toLowerCase() !== 'master'
+            && (Boolean(u.perms && u.perms.overrideOperator) || String(u.roleGroup || '').trim() === 'أدمن')
+        );
+        if (overrideUser && String(overrideUser.roleGroup || defaultRole).trim() !== selectedRole) {
+          const occ = liveActiveOperators ? liveActiveOperators[selectedRole] : null;
+          if (isOperatorActive(occ)) {
+            if (confirm(`قسم "${selectedRole}" مفتوح حالياً باسم "${occ.name}" — عايز تقفله وتفك القفل؟`)) {
+              clearStationLock(selectedRole);
+              document.getElementById('login-pin').value = '';
+              err.classList.add('hidden');
+              toast(`تم فك قفل قسم "${selectedRole}" وإخراج ${occ.name} — يقدر يدخل تاني دلوقتي`);
+            }
+            return;
+          }
+        }
+
         const matched = state.users.find(
           (u) => String(u.id) === String(selectedUserId)
             && String(u.name || '').trim().toLowerCase() !== 'master'
@@ -2120,7 +2222,8 @@
             && String(u.pin) === pin
         );
         if (matched) {
-          if (!claimOperatorSlot(matched.name, Boolean(matched.perms && matched.perms.overrideOperator))) return;
+          const canOv = Boolean(matched.perms && matched.perms.overrideOperator) || String(matched.roleGroup || '').trim() === 'أدمن';
+          if (!claimOperatorSlot(matched.name, canOv, selectedRole)) return;
           lastActivityTs = Date.now();
           ui.role = 'user';
           ui.currentUser = matched;
@@ -2301,7 +2404,7 @@
         if (mb) { ui.settleMode = mb.dataset.settleMode; renderSettlement(); return; }
         const ea = e.target.closest('button[data-edit-archive]');
         if (ea && (ui.role === 'master' || can('editArchives'))) {
-          openEditArchiveModal(ea.dataset.editArchive);
+          loadArchiveIntoMaraki(ea.dataset.editArchive);
           return;
         }
         const da = e.target.closest('button[data-del-archive]');
@@ -2428,6 +2531,114 @@
         renderSettlement();
       });
 
+      let editingArchiveOrigSnapshot = null;
+
+      function applyInventoryDeltaByName(name, deltaQty) {
+        const d = Number(deltaQty || 0);
+        if (!name || d === 0 || !Array.isArray(state.inventory)) return null;
+        const clean = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        const norm = clean(name);
+        if (!norm) return null;
+        const manualItems = state.inventory.filter((it) => !it.menuItemId);
+        let inv = manualItems.find((it) => clean(it.name) === norm);
+        if (!inv) {
+          inv = manualItems.find((it) => {
+            const iv = clean(it.name);
+            return iv && (iv.includes(norm) || norm.includes(iv));
+          });
+        }
+        if (!inv) return null;
+        inv.qty = Math.max(0, Number(inv.qty || 0) - d);
+        return inv.name;
+      }
+
+      function clearMarakiEditMode(resetCounts) {
+        ui.editingArchiveId = null;
+        editingArchiveOrigSnapshot = null;
+        const banner = document.getElementById('maraki-edit-banner');
+        if (banner) banner.classList.add('hidden');
+        const btn = document.getElementById('btn-maraki-archive');
+        if (btn) btn.textContent = btn.dataset.defaultLabel || btn.textContent;
+        if (resetCounts) {
+          state.marakiColors.forEach((k) => { k.count = 0; });
+          (state.manualExtras || []).forEach((x) => { x.count = 0; });
+        }
+      }
+
+      function loadArchiveIntoMaraki(archId) {
+        const a = (state.archives || []).find((x) => x.id === archId);
+        if (!a) return;
+
+        const hasSnap = Array.isArray(a.marakiSnapshot) || Array.isArray(a.extrasSnapshot);
+        const isMarakiType = String(a.type || '').includes('مراكي') || hasSnap;
+        if (!isMarakiType) {
+          openEditArchiveModal(archId);
+          return;
+        }
+
+        // Reset current live counts to 0 first
+        state.marakiColors.forEach((k) => { k.count = 0; });
+        (state.manualExtras || []).forEach((x) => { x.count = 0; });
+
+        if (hasSnap) {
+          const mkMap = new Map();
+          (a.marakiSnapshot || []).forEach((s) => {
+            mkMap.set(String(s.id || ''), Number(s.count || 0));
+            mkMap.set('name:' + String(s.name || '').trim(), Number(s.count || 0));
+          });
+          state.marakiColors.forEach((k) => {
+            if (mkMap.has(String(k.id))) k.count = mkMap.get(String(k.id));
+            else if (mkMap.has('name:' + String(k.name || '').trim())) k.count = mkMap.get('name:' + String(k.name || '').trim());
+          });
+
+          const exMap = new Map();
+          (a.extrasSnapshot || []).forEach((s) => {
+            exMap.set(String(s.id || ''), Number(s.count || 0));
+            exMap.set('name:' + String(s.name || '').trim(), Number(s.count || 0));
+          });
+          (state.manualExtras || []).forEach((x) => {
+            if (exMap.has(String(x.id))) x.count = exMap.get(String(x.id));
+            else if (exMap.has('name:' + String(x.name || '').trim())) x.count = exMap.get('name:' + String(x.name || '').trim());
+          });
+        } else if (a.itemsSummary) {
+          // Smart fallback for older archives before snapshots: parse "50 أزرق • 20 أحمر"
+          String(a.itemsSummary).split('•').forEach((part) => {
+            const p = part.trim();
+            const m = p.match(/^(\d+)\s+(.+)$/);
+            if (!m) return;
+            const qty = Number(m[1] || 0);
+            const nm = m[2].trim();
+            const mk = state.marakiColors.find((k) => String(k.name || '').trim() === nm);
+            if (mk) { mk.count = qty; return; }
+            const ex = (state.manualExtras || []).find((x) => String(x.name || '').trim() === nm);
+            if (ex) { ex.count = qty; }
+          });
+        }
+
+        // Save original snapshot so we adjust manual inventory by DELTA only on save
+        editingArchiveOrigSnapshot = {
+          maraki: state.marakiColors.map((k) => ({ id: k.id, name: k.name, count: Number(k.count || 0) })),
+          extras: (state.manualExtras || []).map((x) => ({ id: x.id, name: x.name, count: Number(x.count || 0) }))
+        };
+
+        ui.editingArchiveId = a.id;
+        ui.settleMode = 'maraki';
+        const btn = document.getElementById('btn-maraki-archive');
+        if (btn) {
+          if (!btn.dataset.defaultLabel) btn.dataset.defaultLabel = btn.textContent.trim();
+          btn.textContent = 'حفظ التعديل في الأرشيف';
+        }
+        const banner = document.getElementById('maraki-edit-banner');
+        const bannerText = document.getElementById('maraki-edit-banner-text');
+        if (bannerText) bannerText.textContent = `جاري تعديل يوم (${a.dateLabel || ''}) — عدّل الأعداد واضغط "حفظ التعديل في الأرشيف"`;
+        if (banner) banner.classList.remove('hidden');
+
+        renderSettlement();
+        const panel = document.getElementById('settle-maraki-panel');
+        if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        toast('رجّعنا لك أعداد اليوم كلها في مكانها للتعديل');
+      }
+
       function deductInventoryByName(name, qty) {
         const q = Number(qty || 0);
         if (!name || q <= 0 || !Array.isArray(state.inventory)) return null;
@@ -2447,19 +2658,34 @@
         return inv.name;
       }
 
+      const btnCancelMkEdit = document.getElementById('btn-cancel-maraki-edit');
+      if (btnCancelMkEdit) {
+        btnCancelMkEdit.addEventListener('click', () => {
+          clearMarakiEditMode(true);
+          saveState();
+          renderSettlement();
+          toast('تم إلغاء تعديل اليوم');
+        });
+      }
+
       document.getElementById('btn-maraki-archive').addEventListener('click', () => {
         if (marakiSaveTimer) { clearTimeout(marakiSaveTimer); marakiSaveTimer = null; }
         let mkGross = 0, mkOwner = 0;
         const deductedNames = [];
         const parts = [];
+        const marakiSnapshot = state.marakiColors.map((k) => ({
+          id: k.id, name: k.name, price: Number(k.price || 0), ownerPrice: Number(k.ownerPrice || 0), count: Number(k.count || 0)
+        }));
+        const extrasSnapshot = (state.manualExtras || []).map((x) => ({
+          id: x.id, name: x.name, price: Number(x.price || 0), ownerPrice: Number(x.ownerPrice || 0), count: Number(x.count || 0)
+        }));
+
         state.marakiColors.forEach((k) => {
           const c = Number(k.count || 0);
           if (c > 0) {
             parts.push(`${c} ${k.name}`);
             mkGross += c * Number(k.price || 0);
             mkOwner += c * Number(k.ownerPrice || 0);
-            const hit = deductInventoryByName(k.name, c);
-            if (hit) deductedNames.push(hit);
           }
         });
         (state.manualExtras || []).forEach((x) => {
@@ -2468,11 +2694,71 @@
             parts.push(`${c} ${x.name}`);
             mkGross += c * Number(x.price || 0);
             mkOwner += c * Number(x.ownerPrice || 0);
-            const hit = deductInventoryByName(x.name, c);
-            if (hit) deductedNames.push(hit);
           }
         });
         if (parts.length === 0) { toast('اكتب عدد المراكي أو الأصناف الأول'); return; }
+
+        if (ui.editingArchiveId) {
+          const target = (state.archives || []).find((a) => a.id === ui.editingArchiveId);
+          if (target) {
+            // Adjust manual inventory by DELTA (new - old) so we never double-deduct
+            const oldMkMap = new Map();
+            const oldExMap = new Map();
+            if (editingArchiveOrigSnapshot) {
+              (editingArchiveOrigSnapshot.maraki || []).forEach((o) => oldMkMap.set(String(o.id), Number(o.count || 0)));
+              (editingArchiveOrigSnapshot.extras || []).forEach((o) => oldExMap.set(String(o.id), Number(o.count || 0)));
+            }
+            marakiSnapshot.forEach((k) => {
+              const delta = k.count - (oldMkMap.get(String(k.id)) || 0);
+              if (delta !== 0) {
+                const hit = applyInventoryDeltaByName(k.name, delta);
+                if (hit) deductedNames.push(hit);
+              }
+            });
+            extrasSnapshot.forEach((x) => {
+              const delta = x.count - (oldExMap.get(String(x.id)) || 0);
+              if (delta !== 0) {
+                const hit = applyInventoryDeltaByName(x.name, delta);
+                if (hit) deductedNames.push(hit);
+              }
+            });
+
+            const expVal = Number(target.expensesTotal || 0);
+            target.total = mkGross;
+            target.ownerTotal = mkOwner;
+            target.tip = mkGross - mkOwner;
+            target.netOwner = mkOwner - expVal;
+            target.itemsSummary = parts.join(' • ');
+            target.marakiSnapshot = marakiSnapshot;
+            target.extrasSnapshot = extrasSnapshot;
+            target.editedBy = actorName();
+            target.editedAt = Date.now();
+            const invNote = deductedNames.length > 0 ? ` • اتعدّل في المخزون: ${deductedNames.join('، ')}` : '';
+            logAction('تعديل أرشيف مراكي', `يوم ${target.dateLabel}: بيع ${mkGross.toFixed(2)} ج • Master ${mkOwner.toFixed(2)} ج${invNote}`);
+            clearMarakiEditMode(true);
+            saveState();
+            renderSettlement();
+            if (typeof renderInventory === 'function') renderInventory();
+            toast(`تم حفظ تعديل اليوم في الأرشيف ✓${invNote}`);
+            return;
+          }
+          clearMarakiEditMode(false);
+        }
+
+        // Normal new archive: deduct full quantities from manual inventory
+        marakiSnapshot.forEach((k) => {
+          if (k.count > 0) {
+            const hit = deductInventoryByName(k.name, k.count);
+            if (hit) deductedNames.push(hit);
+          }
+        });
+        extrasSnapshot.forEach((x) => {
+          if (x.count > 0) {
+            const hit = deductInventoryByName(x.name, x.count);
+            if (hit) deductedNames.push(hit);
+          }
+        });
+
         const now = new Date();
         const dateTimeLabel = `${now.toLocaleDateString('ar-EG')} • ${now.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}`;
         const totalExp = computeSalesSummary().expTotal;
@@ -2487,6 +2773,8 @@
           expensesTotal: totalExp,
           netOwner: mkOwner - totalExp,
           itemsSummary: parts.join(' • '),
+          marakiSnapshot,
+          extrasSnapshot,
           closedBy: actorName()
         });
         const MAX_ARCHIVE_DAYS = 100;
@@ -2715,6 +3003,21 @@
         saveState();
         renderManage();
       });
+
+      const activeStationsEl = document.getElementById('active-stations-list');
+      if (activeStationsEl) {
+        activeStationsEl.addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-kick-station]');
+          if (!btn) return;
+          const rKey = btn.dataset.kickStation;
+          const cur = liveActiveOperators ? liveActiveOperators[rKey] : null;
+          if (!cur) return;
+          if (!confirm(`متأكد إنك عايز تخرّج "${cur.name}" وتفك قفل قسم "${rKey}"؟`)) return;
+          clearStationLock(rKey);
+          renderSettings();
+          toast(`تم فك قفل قسم "${rKey}" وإخراج ${cur.name}`);
+        });
+      }
 
       const btnAddRole = document.getElementById('btn-add-role');
       if (btnAddRole) {
