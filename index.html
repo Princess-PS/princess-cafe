@@ -1661,7 +1661,7 @@
           <div class="rounded-xl bg-slate-950/75 border border-slate-800 px-3.5 py-2.5 flex items-center justify-between gap-2">
             <div>
               <p class="text-sm font-bold text-white">${esc(e.title)}</p>
-              <p class="text-[11px] text-slate-400">${formatTime(e.createdAt)} • ${esc(e.by || '')}</p>
+              <p class="text-[11px] text-slate-400"><span class="num">${e.createdAt ? new Date(e.createdAt).toLocaleDateString('ar-EG') + ' • ' : ''}${formatTime(e.createdAt)}</span> • ${esc(e.by || '')}</p>
             </div>
             <div class="flex items-center gap-2">
               <span class="text-sm font-black text-rose-400 num">-${Number(e.amount).toFixed(2)} ج</span>
@@ -2764,6 +2764,7 @@
         const now = new Date();
         const dateTimeLabel = `${now.toLocaleDateString('ar-EG')} • ${now.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}`;
         const totalExp = computeSalesSummary().expTotal;
+        const expensesSnapshot = (state.expenses || []).map((ex) => Object.assign({}, ex));
         state.archives.unshift({
           id: `ar-${Date.now()}`,
           type: 'تصفية مراكي',
@@ -2777,6 +2778,7 @@
           itemsSummary: parts.join(' • '),
           marakiSnapshot,
           extrasSnapshot,
+          expensesSnapshot,
           closedBy: actorName()
         });
         const MAX_ARCHIVE_DAYS = 100;
@@ -2787,8 +2789,10 @@
         }
         state.marakiColors.forEach((k) => { k.count = 0; });
         (state.manualExtras || []).forEach((x) => { x.count = 0; });
+        state.expenses = [];
         saveState();
         renderSettlement();
+        if (typeof renderExpenses === 'function') renderExpenses();
         if (typeof renderInventory === 'function') renderInventory();
         const invNote = deductedNames.length > 0 ? ` • اتخصم من المخزون اليدوي: ${deductedNames.join('، ')}` : '';
         logAction('تصفية مراكي', `بيع ${mkGross.toFixed(2)} ج • Master ${mkOwner.toFixed(2)} ج${invNote}`);
